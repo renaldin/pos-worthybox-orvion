@@ -1,0 +1,331 @@
+export type ID = number;
+
+export interface ApiResponse<T> {
+  data: T;
+  message: string;
+  meta?: PaginationMeta & Record<string, unknown>;
+}
+
+export interface PaginationMeta {
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+  from: number | null;
+  to: number | null;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  meta: PaginationMeta & Record<string, unknown>;
+  message: string;
+}
+
+export interface User {
+  id: ID;
+  name: string;
+  email: string;
+  phone: string | null;
+  avatar_url: string | null;
+  is_active: boolean;
+  last_login_at: string | null;
+  roles?: string[];
+  role_ids?: number[];
+  permissions?: string[];
+  is_owner?: boolean;
+  active_shift?: { id: ID; opened_at: string; opening_cash: number } | null;
+  created_at?: string;
+}
+
+export interface Category {
+  id: ID;
+  name: string;
+  slug: string;
+  description: string | null;
+  products_count?: number;
+}
+
+export interface Unit {
+  id: ID;
+  name: string;
+  abbreviation: string;
+  products_count?: number;
+}
+
+export interface Product {
+  id: ID;
+  name: string;
+  variant_name: string | null;
+  display_name: string;
+  parent_id: ID | null;
+  sku: string;
+  barcode: string | null;
+  description: string | null;
+  category_id: ID | null;
+  unit_id: ID | null;
+  category?: { id: ID; name: string } | null;
+  unit?: { id: ID; name?: string; abbreviation: string } | null;
+  purchase_price: number;
+  selling_price: number;
+  stock: number;
+  min_stock: number;
+  is_low_stock: boolean;
+  image_url: string | null;
+  is_active: boolean;
+  variants?: Product[];
+}
+
+export interface Customer {
+  id: ID;
+  code: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  sales_count?: number;
+  sales_sum_grand_total?: number;
+}
+
+export interface Supplier {
+  id: ID;
+  name: string;
+  contact_person: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  purchases_count?: number;
+}
+
+export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
+export type DiscountType = "percent" | "nominal" | null;
+export type SaleStatus = "completed" | "partially_returned" | "returned" | "void";
+
+export interface SaleItem {
+  id: ID;
+  product_id: ID;
+  product_name: string;
+  sku: string;
+  qty: number;
+  returned_qty: number;
+  unit_price: number;
+  discount_type: DiscountType;
+  discount_value: number;
+  discount_amount: number;
+  subtotal: number;
+  note: string | null;
+}
+
+export interface SalePayment {
+  id: ID;
+  method: PaymentMethod;
+  method_label: string;
+  amount: number;
+  reference: string | null;
+}
+
+export interface SaleReturn {
+  id: ID;
+  return_number: string;
+  sale?: { id: ID; invoice_number: string };
+  user?: { id: ID; name: string };
+  reason: string;
+  total_refund: number;
+  refund_method: PaymentMethod;
+  returned_at: string;
+  items?: { id: ID; sale_item_id: ID; product_id: ID; product_name: string | null; qty: number; unit_price: number; subtotal: number }[];
+}
+
+export interface Sale {
+  id: ID;
+  invoice_number: string;
+  sold_at: string;
+  status: SaleStatus;
+  status_label: string;
+  user?: { id: ID; name: string };
+  customer?: { id: ID; name: string; phone: string | null } | null;
+  shift_id: ID | null;
+  subtotal: number;
+  item_discount_total: number;
+  discount_type: DiscountType;
+  discount_value: number;
+  discount_amount: number;
+  tax_rate: number;
+  tax_inclusive: boolean;
+  tax_amount: number;
+  grand_total: number;
+  paid_amount: number;
+  change_amount: number;
+  refunded_amount: number;
+  note: string | null;
+  payment_methods?: string[];
+  items?: SaleItem[];
+  payments?: SalePayment[];
+  returns?: SaleReturn[];
+  voided_at: string | null;
+  void_reason: string | null;
+  voider?: { id: ID; name: string } | null;
+}
+
+export interface ShiftSummary {
+  transaction_count: number;
+  void_count: number;
+  total_sales: number;
+  total_discount: number;
+  total_tax: number;
+  payment_methods: { method: PaymentMethod; label: string; amount: number; count: number }[];
+  opening_cash: number;
+  cash_sales: number;
+  cash_refunds: number;
+  expected_cash: number;
+  actual_cash: number | null;
+  difference: number | null;
+}
+
+export interface Shift {
+  id: ID;
+  user?: { id: ID; name: string };
+  opened_at: string;
+  closed_at: string | null;
+  opening_cash: number;
+  expected_cash: number | null;
+  actual_cash: number | null;
+  difference: number | null;
+  notes: string | null;
+  status: "open" | "closed";
+  sales_count?: number;
+  summary?: ShiftSummary;
+}
+
+export interface StockMovement {
+  id: ID;
+  product?: { id: ID; name: string; sku: string };
+  type: string;
+  type_label: string;
+  qty: number;
+  stock_before: number;
+  stock_after: number;
+  reference_type: string | null;
+  reference_id: ID | null;
+  note: string | null;
+  user?: { id: ID; name: string } | null;
+  created_at: string;
+}
+
+export interface Purchase {
+  id: ID;
+  purchase_number: string;
+  purchase_date: string;
+  supplier?: { id: ID; name: string } | null;
+  user?: { id: ID; name: string };
+  supplier_invoice: string | null;
+  subtotal: number;
+  discount: number;
+  total: number;
+  note: string | null;
+  items_count?: number;
+  items?: { id: ID; product_id: ID; product_name: string; sku: string; qty: number; unit_cost: number; subtotal: number }[];
+  created_at: string;
+}
+
+export interface StockAdjustment {
+  id: ID;
+  number: string;
+  type: "adjustment" | "opname";
+  type_label: string;
+  reason: string;
+  note: string | null;
+  adjusted_at: string;
+  user?: { id: ID; name: string };
+  items_count?: number;
+  items?: { id: ID; product_id: ID; product_name: string; sku: string; system_qty: number; actual_qty: number; difference: number }[];
+}
+
+export interface Role {
+  id: ID;
+  name: string;
+  is_system: boolean;
+  is_owner: boolean;
+  users_count: number | null;
+  permissions?: string[];
+  permissions_count?: number;
+}
+
+export interface PermissionModule {
+  module: string;
+  label: string;
+  permissions: { name: string; label: string }[];
+}
+
+export interface ActivityLog {
+  id: ID;
+  action: string;
+  action_label: string;
+  description: string;
+  properties: Record<string, unknown> | null;
+  subject_type: string | null;
+  subject_id: ID | null;
+  user?: { id: ID; name: string } | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export interface HeldSale {
+  id: ID;
+  label: string | null;
+  customer?: { id: ID; name: string; phone: string | null } | null;
+  cart: { items: CartItem[]; discount_type?: DiscountType; discount_value?: number; note?: string };
+  items_count: number;
+  created_at: string;
+}
+
+export interface CartItem {
+  product_id: ID;
+  name: string;
+  sku: string;
+  price: number;
+  stock: number;
+  unit: string | null;
+  image_url: string | null;
+  qty: number;
+  discount_type: DiscountType;
+  discount_value: number;
+  note: string;
+}
+
+export interface Settings {
+  store_name: string;
+  store_address: string;
+  store_phone: string;
+  store_email: string;
+  store_logo: string | null;
+  store_logo_url: string | null;
+  tax_enabled: boolean;
+  tax_name: string;
+  tax_rate: number;
+  tax_inclusive: boolean;
+  receipt_header: string;
+  receipt_footer: string;
+  receipt_paper: "58" | "80";
+  receipt_show_logo: boolean;
+  invoice_prefix: string;
+  low_stock_alert: boolean;
+}
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  type: "text" | "money" | "number" | "percent" | "date" | "month" | "datetime";
+}
+
+export interface Report {
+  type: string;
+  title: string;
+  from: string;
+  to: string;
+  columns: ReportColumn[];
+  rows: Record<string, string | number | null>[];
+  summary: Record<string, number>;
+}

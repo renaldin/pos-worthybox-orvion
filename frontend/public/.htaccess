@@ -1,0 +1,55 @@
+# =====================================================================
+# Frontend POS (Next.js static export) untuk cPanel / Apache
+# Upload SELURUH isi folder `out/` (termasuk file ini) ke public_html
+# atau ke document root subdomain app.domainanda.com
+# =====================================================================
+
+DirectoryIndex index.html
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Paksa HTTPS (hapus komentar bila SSL sudah aktif)
+    # RewriteCond %{HTTPS} !=on
+    # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # File / folder yang ada → sajikan langsung
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # /produk/edit  →  /produk/edit/index.html  (tanpa garis miring di akhir)
+    RewriteCond %{DOCUMENT_ROOT}/$1/index.html -f
+    RewriteRule ^(.+?)/?$ /$1/index.html [L]
+
+    # /halaman → /halaman.html
+    RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+    RewriteRule ^(.+?)/?$ /$1.html [L]
+
+    # Selain itu → halaman 404 aplikasi (client akan menampilkan pesan & tombol kembali)
+    RewriteRule ^ /404.html [L]
+</IfModule>
+
+ErrorDocument 404 /404.html
+
+# ---------------------------------------------------------------- Cache
+<IfModule mod_headers.c>
+    # Aset ber-hash Next.js aman di-cache 1 tahun
+    <FilesMatch "\.(js|css|woff2?|ttf|svg|png|jpg|jpeg|webp|ico)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    # HTML selalu cek versi terbaru agar update langsung terlihat
+    <FilesMatch "\.(html|txt)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>

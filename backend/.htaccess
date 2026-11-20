@@ -1,0 +1,23 @@
+# =====================================================================
+# FALLBACK untuk hosting yang TIDAK BISA mengubah document root.
+# Jika seluruh folder backend diupload ke dalam document root subdomain
+# (misal /home/USER/api.domainanda.com/), file ini meneruskan semua
+# request ke folder public/ dan memblokir akses ke file sensitif.
+# Cara yang LEBIH AMAN tetap: arahkan document root ke folder public/.
+# =====================================================================
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Blokir akses langsung ke file/folder sensitif
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)|artisan|vendor|storage|bootstrap|config|database|routes|tests|app|resources|lang)(/|$) - [F,L]
+
+    # Teruskan semua request ke folder public
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes

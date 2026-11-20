@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+/* Dark mode berbasis class (next-themes attribute="class") */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+   Design tokens — ubah palet di sini, seluruh komponen ikut berubah.
+   ------------------------------------------------------------------ */
+:root {
+  --background: oklch(0.985 0.003 264);
+  --foreground: oklch(0.21 0.02 264);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.02 264);
+  --muted: oklch(0.965 0.006 264);
+  --muted-foreground: oklch(0.52 0.02 264);
+  --border: oklch(0.915 0.008 264);
+  --input: oklch(0.89 0.01 264);
+  --primary: oklch(0.52 0.2 268);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.95 0.03 268);
+  --accent: oklch(0.955 0.012 264);
+  --accent-foreground: oklch(0.25 0.03 264);
+  --success: oklch(0.6 0.14 158);
+  --success-soft: oklch(0.95 0.04 158);
+  --warning: oklch(0.72 0.15 70);
+  --warning-soft: oklch(0.96 0.05 85);
+  --destructive: oklch(0.58 0.21 25);
+  --destructive-soft: oklch(0.95 0.03 25);
+  --ring: oklch(0.6 0.17 268);
+  --sidebar: oklch(1 0 0);
+  --overlay: oklch(0.2 0.02 264 / 0.45);
+  --shadow-color: 220 40% 20%;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: oklch(0.16 0.012 264);
+  --foreground: oklch(0.95 0.005 264);
+  --card: oklch(0.2 0.014 264);
+  --card-foreground: oklch(0.95 0.005 264);
+  --muted: oklch(0.24 0.014 264);
+  --muted-foreground: oklch(0.7 0.015 264);
+  --border: oklch(0.29 0.015 264);
+  --input: oklch(0.33 0.016 264);
+  --primary: oklch(0.66 0.17 268);
+  --primary-foreground: oklch(0.16 0.02 264);
+  --primary-soft: oklch(0.3 0.07 268);
+  --accent: oklch(0.26 0.016 264);
+  --accent-foreground: oklch(0.95 0.005 264);
+  --success: oklch(0.72 0.14 158);
+  --success-soft: oklch(0.3 0.06 158);
+  --warning: oklch(0.8 0.14 80);
+  --warning-soft: oklch(0.32 0.06 80);
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-soft: oklch(0.32 0.08 25);
+  --ring: oklch(0.7 0.15 268);
+  --sidebar: oklch(0.185 0.013 264);
+  --overlay: oklch(0 0 0 / 0.6);
+  --shadow-color: 220 40% 2%;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-overlay: var(--overlay);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-soft: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 4px 16px -4px hsl(var(--shadow-color) / 0.08);
+  --shadow-pop: 0 10px 40px -10px hsl(var(--shadow-color) / 0.3);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 25%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+/* ------------------------------------------------------------------
+   Cetak struk (58mm / 80mm) — dipakai halaman /struk
+   ------------------------------------------------------------------ */
+@media print {
+  @page {
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .receipt {
+    box-shadow: none !important;
+    border: 0 !important;
+    margin: 0 !important;
+  }
+}
