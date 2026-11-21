@@ -12,8 +12,9 @@ import { z } from "zod";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { ProductPicker } from "@/components/product-picker";
 import { Button } from "@/components/ui/button";
-import { Field, Input, MoneyInput, Select, Switch, Textarea } from "@/components/ui/form";
+import { Field, Input, MoneyInput, NumberStepper, Select, Switch, Textarea } from "@/components/ui/form";
 import { Card, CardBody, CardHeader } from "@/components/ui/misc";
+import { usePermission } from "@/hooks";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import type { Category, Product, Unit } from "@/types";
@@ -68,6 +69,8 @@ export function ProductForm({ product }: { product?: Product }) {
     },
   });
   const errors = form.formState.errors;
+  /** Harga beli/HPP & laba hanya untuk akun manajemen (izin products.view-cost). */
+  const canCost = usePermission("products.view-cost");
   const buy = form.watch("purchase_price");
   const sell = form.watch("selling_price");
   const margin = sell > 0 ? ((sell - buy) / sell) * 100 : 0;
@@ -191,19 +194,27 @@ export function ProductForm({ product }: { product?: Product }) {
           <Card>
             <CardHeader title="Harga & Stok" description={editing ? "Perubahan harga tercatat di log aktivitas. Stok diubah lewat menu Penyesuaian Stok." : undefined} />
             <CardBody className="grid gap-4 sm:grid-cols-2">
-              <Field label="Harga Beli (HPP)" htmlFor="purchase_price" error={errors.purchase_price?.message}>
-                <Controller control={form.control} name="purchase_price" render={({ field }) => <MoneyInput id="purchase_price" value={field.value} onValueChange={field.onChange} />} />
-              </Field>
-              <Field label="Harga Jual" htmlFor="selling_price" required error={errors.selling_price?.message} hint={sell > 0 ? `Margin ${margin.toFixed(1)}% · laba ${formatRupiah(sell - buy)}/item` : undefined}>
+              {canCost && (
+                <Field label="Harga Beli (HPP)" htmlFor="purchase_price" error={errors.purchase_price?.message} hint="Bisa diisi otomatis dari menu Resep & HPP.">
+                  <Controller control={form.control} name="purchase_price" render={({ field }) => <MoneyInput id="purchase_price" value={field.value} onValueChange={field.onChange} />} />
+                </Field>
+              )}
+              <Field
+                label="Harga Jual"
+                htmlFor="selling_price"
+                required
+                error={errors.selling_price?.message}
+                hint={canCost && sell > 0 ? `Margin ${margin.toFixed(1)}% · laba ${formatRupiah(sell - buy)}/item` : undefined}
+              >
                 <Controller control={form.control} name="selling_price" render={({ field }) => <MoneyInput id="selling_price" value={field.value} onValueChange={field.onChange} aria-invalid={!!errors.selling_price} />} />
               </Field>
               {!editing && (
                 <Field label="Stok Awal" htmlFor="stock" hint="Tercatat di kartu stok sebagai stok awal.">
-                  <Controller control={form.control} name="stock" render={({ field }) => <MoneyInput id="stock" prefix="" value={field.value} onValueChange={field.onChange} />} />
+                  <Controller control={form.control} name="stock" render={({ field }) => <NumberStepper id="stock" min={0} value={field.value ?? 0} onChange={field.onChange} aria-label="stok awal" />} />
                 </Field>
               )}
               <Field label="Stok Minimum" htmlFor="min_stock" hint="Peringatan muncul bila stok ≤ nilai ini.">
-                <Controller control={form.control} name="min_stock" render={({ field }) => <MoneyInput id="min_stock" prefix="" value={field.value} onValueChange={field.onChange} />} />
+                <Controller control={form.control} name="min_stock" render={({ field }) => <NumberStepper id="min_stock" min={0} value={field.value} onChange={field.onChange} aria-label="stok minimum" />} />
               </Field>
             </CardBody>
           </Card>

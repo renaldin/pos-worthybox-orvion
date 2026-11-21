@@ -9,6 +9,7 @@ use App\Models\Unit;
 use App\Services\StockService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -74,7 +75,8 @@ class ProductsImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            DB::transaction(function () use ($data, $existing, &$categories, &$units, $stock) {
+            $keepCost = ! Gate::allows('products.view-cost') || ! $row->has('harga_beli');
+            DB::transaction(function () use ($data, $existing, &$categories, &$units, $stock, $keepCost) {
                 $categoryId = null;
                 if ($data['category'] !== '') {
                     $key = mb_strtolower($data['category']);
@@ -97,6 +99,15 @@ class ProductsImport implements ToCollection, WithHeadingRow
                     'min_stock' => $data['min_stock'],
                     'is_active' => $data['is_active'],
                 ];
+
+                if ($keepCost) {
+                    // Tanpa izin lihat harga beli / kolom harga_beli tidak ada: harga beli lama dipertahankan.
+                    if ($existing) {
+                        unset($attributes['purchase_price']);
+                    } else {
+                        $attributes['purchase_price'] = 0;
+                    }
+                }
 
                 if ($existing) {
                     if ($existing->trashed()) {

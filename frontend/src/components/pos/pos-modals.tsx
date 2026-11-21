@@ -6,7 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { confirm, Modal } from "@/components/ui/dialog";
-import { Field, Input, MoneyInput, Select } from "@/components/ui/form";
+import { Field, Input, MoneyInput, NumberStepper, Select } from "@/components/ui/form";
 import { EmptyState, Spinner } from "@/components/ui/misc";
 import { useDebounce } from "@/hooks";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
@@ -151,7 +151,7 @@ export function ItemModal({ item, onClose }: { item: CartItem | null; onClose: (
     <Modal open onOpenChange={(o) => !o && onClose()} title={item.name} description={`${formatRupiah(item.price)} · stok ${item.stock}`} size="sm">
       <form onSubmit={save} className="space-y-4">
         <Field label="Qty" htmlFor="i-qty">
-          <Input id="i-qty" type="number" min={1} max={item.stock} autoFocus value={qty} onChange={(e) => setQ(Math.max(1, Number(e.target.value) || 1))} onFocus={(e) => e.target.select()} />
+          <NumberStepper id="i-qty" size="lg" min={1} max={item.stock} autoFocus value={qty} onChange={setQ} aria-label="qty" />
         </Field>
         <Field label="Diskon item">
           <div className="flex gap-2">

@@ -65,7 +65,8 @@ export interface Product {
   unit_id: ID | null;
   category?: { id: ID; name: string } | null;
   unit?: { id: ID; name?: string; abbreviation: string } | null;
-  purchase_price: number;
+  /** null bila user tidak punya izin products.view-cost */
+  purchase_price: number | null;
   selling_price: number;
   stock: number;
   min_stock: number;
@@ -328,4 +329,131 @@ export interface Report {
   columns: ReportColumn[];
   rows: Record<string, string | number | null>[];
   summary: Record<string, number>;
+}
+
+// ------------------------------------------------------------------ Data Komposisi & Resep
+
+export type BaseUnit = "gr" | "ml" | "pcs";
+
+export interface Ingredient {
+  id: ID;
+  name: string;
+  base_unit: BaseUnit;
+  unit_label: string;
+  /** isi per kemasan dalam satuan dasar (mis. 1000 gr) */
+  package_qty: number;
+  /** harga per kemasan */
+  package_price: number;
+  /** harga per satuan dasar (Rp/gr, Rp/ml, Rp/pcs) */
+  cost_per_unit: number;
+  stock: number;
+  min_stock: number;
+  stock_value: number;
+  is_low_stock: boolean;
+  supplier_id: ID | null;
+  supplier?: { id: ID; name: string } | null;
+  notes: string | null;
+  is_active: boolean;
+  recipes_count?: number;
+  deleted?: boolean;
+}
+
+export interface IngredientMovement {
+  id: ID;
+  type: string;
+  type_label: string;
+  qty: number;
+  stock_before: number;
+  stock_after: number;
+  cost_per_unit: number | null;
+  note: string | null;
+  user?: { id: ID; name: string } | null;
+  created_at: string;
+}
+
+export interface RecipeCalcLine {
+  ingredient_id: ID;
+  name: string;
+  base_unit: BaseUnit;
+  qty: number;
+  cost_per_unit: number;
+  package_qty?: number;
+  package_price?: number;
+  cost: number;
+  stock?: number;
+  enough_for_one?: boolean;
+  deleted?: boolean;
+}
+
+export interface RecipeCalculation {
+  yield_qty: number;
+  items: RecipeCalcLine[];
+  total_cost: number;
+  unit_cost: number;
+  max_batches: number;
+  max_output: number;
+}
+
+export interface RecipeSummary {
+  id: ID;
+  name: string;
+  sku: string;
+  unit: string | null;
+  selling_price: number;
+  purchase_price: number | null;
+  stock: number;
+  is_active: boolean;
+  has_recipe: boolean;
+  version: number | null;
+  yield_qty: number | null;
+  items_count: number;
+  total_cost: number | null;
+  unit_cost: number | null;
+  margin: number | null;
+  max_output: number | null;
+  recipe_updated_at: string | null;
+  recipe_editor: string | null;
+}
+
+export interface RecipeDetail extends RecipeSummary {
+  recipe: {
+    id: ID;
+    version: number;
+    yield_qty: number;
+    notes: string | null;
+    updated_at: string | null;
+    editor: { id: ID; name: string } | null;
+    items: { ingredient_id: ID; qty: number; ingredient: Ingredient | null }[];
+  } | null;
+  calculation: RecipeCalculation | null;
+  logs_count: number;
+}
+
+export interface RecipeLog {
+  id: ID;
+  product_id: ID;
+  product?: { id: ID; name: string; sku: string } | null;
+  version: number;
+  action: "created" | "updated" | "restored" | "deleted";
+  action_label: string;
+  snapshot: { product_name?: string; yield_qty: number; notes: string | null; items: RecipeCalcLine[] };
+  total_cost: number;
+  unit_cost: number;
+  note: string | null;
+  user?: { id: ID; name: string } | null;
+  created_at: string;
+}
+
+export interface Production {
+  id: ID;
+  number: string;
+  product?: { id: ID; name: string; sku: string } | null;
+  recipe_version: number;
+  qty: number;
+  total_cost: number;
+  unit_cost: number;
+  snapshot: { yield_qty: number; items: RecipeCalcLine[] };
+  note: string | null;
+  user?: { id: ID; name: string } | null;
+  produced_at: string;
 }

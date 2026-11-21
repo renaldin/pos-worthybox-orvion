@@ -105,6 +105,7 @@ export default function ProdukPage() {
   const canDelete = usePermission("products.delete");
   const canImport = usePermission("products.import");
   const canExport = usePermission("products.export");
+  const canCost = usePermission("products.view-cost");
 
   const table = useServerTable<Product>("products", "/products", { filters: { category_id: categoryId, status, stock }, defaultSort: { id: "name", desc: false } });
   const { data: categories } = useQuery({ queryKey: ["categories", "options"], queryFn: async () => (await api.get<{ data: Category[] }>("/categories/options")).data.data });
@@ -145,7 +146,11 @@ export default function ProdukPage() {
       ),
     },
     { id: "category", header: "Kategori", cell: ({ row }) => row.original.category?.name ?? <span className="text-muted-foreground">-</span> },
-    { accessorKey: "purchase_price", header: "Harga Beli", meta: { sortKey: "purchase_price", className: "text-right tabular-nums text-muted-foreground", headerClassName: "text-right" }, cell: ({ row }) => formatRupiah(row.original.purchase_price) },
+    ...(canCost
+      ? ([
+          { accessorKey: "purchase_price", header: "Harga Beli", meta: { sortKey: "purchase_price", className: "text-right tabular-nums text-muted-foreground", headerClassName: "text-right" }, cell: ({ row }) => formatRupiah(row.original.purchase_price) },
+        ] as ColumnDef<Product, unknown>[])
+      : []),
     { accessorKey: "selling_price", header: "Harga Jual", meta: { sortKey: "selling_price", className: "text-right tabular-nums font-medium", headerClassName: "text-right" }, cell: ({ row }) => formatRupiah(row.original.selling_price) },
     {
       accessorKey: "stock",

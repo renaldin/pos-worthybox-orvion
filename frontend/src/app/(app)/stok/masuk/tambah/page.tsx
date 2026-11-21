@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { ProductPicker } from "@/components/product-picker";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Input, MoneyInput, NumberStepper, Select, Textarea } from "@/components/ui/form";
 import { Card, CardBody, CardHeader, EmptyState } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { formatRupiah, today } from "@/lib/format";
@@ -80,7 +80,7 @@ export default function TambahPembelianPage() {
               autoFocus
               showCost
               excludeIds={lines.map((l) => l.product.id)}
-              onSelect={(p) => setLines((ls) => [...ls, { product: p, qty: 1, unit_cost: p.purchase_price }])}
+              onSelect={(p) => setLines((ls) => [...ls, { product: p, qty: 1, unit_cost: p.purchase_price ?? 0 }])}
             />
           </div>
           {lines.length === 0 ? (
@@ -103,11 +103,12 @@ export default function TambahPembelianPage() {
                       <td className="px-4 py-2">
                         <p className="font-medium">{l.product.display_name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {l.product.sku} · stok {l.product.stock} · HPP lama {formatRupiah(l.product.purchase_price)}
+                          {l.product.sku} · stok {l.product.stock}
+                          {l.product.purchase_price !== null && <> · HPP lama {formatRupiah(l.product.purchase_price)}</>}
                         </p>
                       </td>
                       <td className="px-2 py-2">
-                        <Input type="number" min={1} value={l.qty} onChange={(e) => update(l.product.id, { qty: Math.max(1, Number(e.target.value) || 1) })} className="h-9 text-right" aria-label={`Qty ${l.product.display_name}`} />
+                        <NumberStepper size="sm" min={1} value={l.qty} onChange={(v) => update(l.product.id, { qty: v })} aria-label={`qty ${l.product.display_name}`} />
                       </td>
                       <td className="px-2 py-2">
                         <MoneyInput value={l.unit_cost} onValueChange={(v) => update(l.product.id, { unit_cost: v })} className="h-9" aria-label={`Harga beli ${l.product.display_name}`} />

@@ -21,17 +21,19 @@ class ReportController extends Controller
     public function show(Request $request, string $type): JsonResponse
     {
         abort_unless(array_key_exists($type, ReportService::TYPES), 404);
+        $this->authorizeCost($request, $type);
         [$from, $to] = $this->dateRange($request);
 
-        return ApiResponse::success($this->reports->generate($type, $from, $to, $this->filters($request)));
+        return ApiResponse::success($this->visible($request, $this->reports->generate($type, $from, $to, $this->filters($request))));
     }
 
     public function export(Request $request, string $type, SettingService $settings): Response
     {
         abort_unless(array_key_exists($type, ReportService::TYPES), 404);
         Gate::authorize('reports.export');
+        $this->authorizeCost($request, $type);
         [$from, $to] = $this->dateRange($request);
-        $report = $this->reports->generate($type, $from, $to, $this->filters($request));
+        $report = $this->visible($request, $this->reports->generate($type, $from, $to, $this->filters($request)));
         $format = $request->query('format') === 'pdf' ? 'pdf' : 'xlsx';
         $filename = $type.'-'.$from->format('Ymd').'-'.$to->format('Ymd');
         $storeName = $settings->get('store_name');
@@ -53,6 +55,19 @@ class ReportController extends Controller
             new ArrayExport($report['columns'], $report['rows'], $report['title'], $report['summary'], [$report['title'].' - '.$storeName, 'Periode: '.$period]),
             $filename.'.xlsx'
         );
+    }
+
+    /** Laporan yang seluruhnya berisi data biaya/laba hanya untuk pemilik izin products.view-cost. */
+    private function authorizeCost(Request $request, string $type): void
+    {
+        if (in_array($type, ReportService::COST_ONLY_TYPES, true) && ! $request->user()->can('products.view-cost')) {
+            abort(403, 'Anda tidak memiliki akses untuk melakukan aksi ini.');
+        }
+    }
+
+    private function visible(Request $request, array $report): array
+    {
+        return $request->user()->can('products.view-cost') ? $report : ReportService::withoutCost($report);
     }
 
     private function filters(Request $request): array

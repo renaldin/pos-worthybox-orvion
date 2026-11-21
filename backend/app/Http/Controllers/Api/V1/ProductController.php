@@ -194,6 +194,10 @@ class ProductController extends Controller
             ['key' => 'aktif', 'label' => 'aktif'],
         ];
 
+        if (! $request->user()->can('products.view-cost')) {
+            $columns = array_values(array_filter($columns, fn ($c) => $c['key'] !== 'harga_beli'));
+        }
+
         return Excel::download(new ArrayExport($columns, $rows, 'Produk'), 'produk-'.now()->format('Ymd-His').'.xlsx');
     }
 

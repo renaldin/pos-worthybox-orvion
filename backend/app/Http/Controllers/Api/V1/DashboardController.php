@@ -15,16 +15,27 @@ class DashboardController extends Controller
 {
     public function __construct(private ReportService $reports) {}
 
-    public function summary(): JsonResponse
+    public function summary(Request $request): JsonResponse
     {
-        return ApiResponse::success($this->reports->dashboardSummary());
+        $data = $this->reports->dashboardSummary();
+        if (! $request->user()->can('products.view-cost')) {
+            $data['today']['profit'] = null;
+            $data['yesterday']['profit'] = null;
+        }
+
+        return ApiResponse::success($data);
     }
 
     public function salesChart(Request $request): JsonResponse
     {
         $days = in_array((int) $request->query('days'), [7, 14, 30, 90], true) ? (int) $request->query('days') : 7;
 
-        return ApiResponse::success($this->reports->salesChart($days));
+        $rows = $this->reports->salesChart($days);
+        if (! $request->user()->can('products.view-cost')) {
+            $rows = array_map(fn ($r) => ['profit' => null] + $r, array_map(fn ($r) => array_diff_key($r, ['profit' => 1]), $rows));
+        }
+
+        return ApiResponse::success($rows);
     }
 
     public function topProducts(Request $request): JsonResponse

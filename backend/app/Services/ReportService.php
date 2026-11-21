@@ -31,6 +31,25 @@ class ReportService
         'shifts' => 'Laporan Shift Kasir',
     ];
 
+    /** Laporan yang inti isinya biaya & laba. */
+    public const COST_ONLY_TYPES = ['profit-loss'];
+
+    /** Kolom data manajemen (harga beli, HPP, laba). */
+    public const COST_KEYS = ['cost', 'profit', 'margin', 'purchase_price', 'stock_value'];
+
+    /** Buang kolom biaya/laba dari laporan (untuk user tanpa izin products.view-cost). */
+    public static function withoutCost(array $report): array
+    {
+        $keys = array_flip(self::COST_KEYS);
+        $report['columns'] = array_values(array_filter($report['columns'], fn ($c) => ! isset($keys[$c['key']])));
+        $report['rows'] = array_map(fn ($r) => array_diff_key($r, $keys), $report['rows']);
+        if (! empty($report['summary'])) {
+            $report['summary'] = array_diff_key($report['summary'], $keys);
+        }
+
+        return $report;
+    }
+
     public function generate(string $type, Carbon $from, Carbon $to, array $filters = []): array
     {
         $data = match ($type) {

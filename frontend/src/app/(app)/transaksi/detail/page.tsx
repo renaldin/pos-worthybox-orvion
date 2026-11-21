@@ -12,7 +12,7 @@ import { METHODS } from "@/components/pos/payment-modal";
 import { SaleStatusBadge } from "@/components/sale-status";
 import { Button } from "@/components/ui/button";
 import { confirmWithReason, Modal } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, NumberStepper, Select, Textarea } from "@/components/ui/form";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/misc";
 import { usePermission } from "@/hooks";
 import { api, errorMessage } from "@/lib/api";
@@ -92,15 +92,15 @@ function ReturnModal({ sale, open, onOpenChange }: { sale: Sale; open: boolean; 
                   <td className="py-2 text-right">{i.qty}</td>
                   <td className="py-2 text-right">{i.returned_qty}</td>
                   <td className="py-2 text-right">
-                    <Input
-                      type="number"
+                    <NumberStepper
+                      size="sm"
                       min={0}
                       max={max}
                       disabled={max <= 0}
                       value={qty[i.id] ?? 0}
-                      onChange={(e) => setQty({ ...qty, [i.id]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })}
-                      className="h-8 text-right"
-                      aria-label={`Qty retur ${i.product_name}`}
+                      onChange={(v) => setQty({ ...qty, [i.id]: v })}
+                      className="ml-auto max-w-36"
+                      aria-label={`qty retur ${i.product_name}`}
                     />
                   </td>
                 </tr>

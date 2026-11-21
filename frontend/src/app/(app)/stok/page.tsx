@@ -23,6 +23,7 @@ const TYPES = [
   ["opname", "Stock Opname"],
   ["return", "Retur"],
   ["void", "Void"],
+  ["production", "Produksi"],
 ];
 
 export default function KartuStokPage() {

@@ -9,7 +9,7 @@ import { ProductPicker } from "@/components/product-picker";
 import { Button } from "@/components/ui/button";
 import { type ColumnDef, DataTable, useServerTable } from "@/components/ui/data-table";
 import { confirm, Modal } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, Input, NumberStepper, Select, Textarea } from "@/components/ui/form";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/misc";
 import { usePermission } from "@/hooks";
 import { api, errorMessage } from "@/lib/api";
@@ -165,7 +165,7 @@ export function StockAdjustmentPage({ mode }: { mode: "adjustment" | "opname" })
                   <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                     <th className="px-4 py-3">Produk</th>
                     <th className="px-2 py-3 text-right">Stok Sistem</th>
-                    <th className="w-36 px-2 py-3 text-right">{opname ? "Stok Fisik" : "Tambah (+) / Kurang (−)"}</th>
+                    <th className="w-44 px-2 py-3 text-center">{opname ? "Stok Fisik" : "Tambah (+) / Kurang (−)"}</th>
                     <th className="px-2 py-3 text-right">{opname ? "Selisih" : "Stok Baru"}</th>
                     <th className="w-10" />
                   </tr>
@@ -182,14 +182,12 @@ export function StockAdjustmentPage({ mode }: { mode: "adjustment" | "opname" })
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{formatNumber(l.product.stock)}</td>
                         <td className="px-2 py-2">
-                          <Input
-                            type="number"
-                            min={opname ? 0 : undefined}
+                          <NumberStepper
+                            size="sm"
+                            min={opname ? 0 : -l.product.stock}
                             value={l.value}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => setLines((ls) => ls.map((x) => (x.product.id === l.product.id ? { ...x, value: Number(e.target.value) || 0 } : x)))}
-                            className="h-9 text-right"
-                            aria-label={`Nilai ${l.product.display_name}`}
+                            onChange={(v) => setLines((ls) => ls.map((x) => (x.product.id === l.product.id ? { ...x, value: v } : x)))}
+                            aria-label={`${opname ? "stok fisik" : "penyesuaian"} ${l.product.display_name}`}
                           />
                         </td>
                         <td className={cn("px-2 py-2 text-right font-semibold tabular-nums", after < 0 && "text-destructive")}>

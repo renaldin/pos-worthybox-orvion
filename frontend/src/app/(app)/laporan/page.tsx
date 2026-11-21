@@ -28,6 +28,9 @@ const TYPES = [
   { value: "shifts", label: "Shift Kasir" },
 ];
 
+/** Laporan yang hanya untuk akun manajemen (izin products.view-cost). */
+const COST_ONLY = ["profit-loss"];
+
 const CHART_KEY: Record<string, { x: string; y: string; label: string }> = {
   "sales-daily": { x: "period", y: "net", label: "Penjualan bersih" },
   "sales-monthly": { x: "period", y: "net", label: "Penjualan bersih" },
@@ -61,6 +64,8 @@ const isNum = (t: ReportColumn["type"]) => t === "money" || t === "number" || t 
 
 export default function LaporanPage() {
   const canExport = usePermission("reports.export");
+  const canCost = usePermission("products.view-cost");
+  const types = TYPES.filter((t) => canCost || !COST_ONLY.includes(t.value));
   const [type, setType] = React.useState("sales-daily");
   const [from, setFrom] = React.useState(startOfMonthStr());
   const [to, setTo] = React.useState(today());
@@ -70,8 +75,8 @@ export default function LaporanPage() {
 
   React.useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("type");
-    if (t && TYPES.some((x) => x.value === t)) setType(t);
-  }, []);
+    if (t && TYPES.some((x) => x.value === t) && (canCost || !COST_ONLY.includes(t))) setType(t);
+  }, [canCost]);
   const selectType = (t: string) => {
     setType(t);
     window.history.replaceState(null, "", `?type=${t}`);
@@ -128,7 +133,7 @@ export default function LaporanPage() {
       />
 
       <div className="scrollbar-thin -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Jenis laporan">
-        {TYPES.map((t) => (
+        {types.map((t) => (
           <button
             key={t.value}
             type="button"

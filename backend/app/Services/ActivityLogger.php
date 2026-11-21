@@ -30,6 +30,10 @@ class ActivityLogger
         'product_import' => 'Import Produk',
         'product_delete' => 'Hapus Produk',
         'backup' => 'Backup Database',
+        'ingredient_update' => 'Ubah Data Komposisi',
+        'recipe_update' => 'Ubah Resep',
+        'recipe_delete' => 'Hapus Resep',
+        'production' => 'Produksi',
         'logs_export' => 'Export Log',
         'logs_clear' => 'Hapus Log',
     ];

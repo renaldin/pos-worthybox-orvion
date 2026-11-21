@@ -2,10 +2,12 @@ import {
   ArrowLeftRight,
   BarChart3,
   Boxes,
+  ChefHat,
   ClipboardCheck,
   ClipboardList,
   Clock,
   FileClock,
+  FlaskConical,
   LayoutDashboard,
   type LucideIcon,
   Package,
@@ -73,6 +75,13 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Produksi",
+    items: [
+      { label: "Data Komposisi", href: "/komposisi/", icon: FlaskConical, permission: "ingredients.view" },
+      { label: "Resep & HPP", href: "/resep/", icon: ChefHat, permission: "recipes.view" },
+    ],
+  },
+  {
     label: "Laporan",
     items: [{ label: "Laporan", href: "/laporan/", icon: BarChart3, permission: "reports.view" }],
   },
@@ -118,6 +127,8 @@ export const PAGE_TITLES: Record<string, string> = {
   log: "Log Aktivitas",
   backup: "Backup",
   profil: "Profil Saya",
+  komposisi: "Data Komposisi",
+  resep: "Resep & HPP",
 };
 
 /** Permission yang dibutuhkan per prefix path (route guard client). */
@@ -128,5 +139,6 @@ export function requiredPermission(pathname: string): string | string[] | undefi
   if (p.startsWith("/produk/edit/")) return "products.update";
   if (p.startsWith("/stok/masuk/tambah/")) return "purchases.create";
   if (p.startsWith("/transaksi/detail/")) return ["sales.view-own", "sales.view-all"];
+  if (p.startsWith("/resep/detail/")) return "recipes.view";
   return all.find((i) => p.startsWith(i.href))?.permission;
 }

@@ -17,8 +17,8 @@ import { useAuth } from "@/stores/auth";
 import type { Product, Sale } from "@/types";
 
 interface Summary {
-  today: { sales: number; transactions: number; profit: number };
-  yesterday: { sales: number; transactions: number; profit: number };
+  today: { sales: number; transactions: number; profit: number | null };
+  yesterday: { sales: number; transactions: number; profit: number | null };
   low_stock_count: number;
   product_count: number;
 }
@@ -57,6 +57,7 @@ export default function DashboardPage() {
   const canReports = usePermission("reports.view");
   const canStock = usePermission(["stock.view", "products.view"]);
   const canPos = usePermission("pos.access");
+  const canCost = usePermission("products.view-cost");
   const [days, setDays] = React.useState(7);
 
   const summary = useQuery({ queryKey: ["dash-summary"], queryFn: get<Summary>("/dashboard/summary"), refetchInterval: 60_000 });
@@ -90,7 +91,9 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Penjualan Hari Ini" value={formatRupiah(s?.today.sales)} icon={Banknote} loading={summary.isLoading} hint={s && <Trend now={s.today.sales} before={s.yesterday.sales} />} />
         <StatCard label="Jumlah Transaksi" value={formatNumber(s?.today.transactions)} icon={Receipt} tone="success" loading={summary.isLoading} hint={s && <Trend now={s.today.transactions} before={s.yesterday.transactions} />} />
-        <StatCard label="Laba Kotor Hari Ini" value={formatRupiah(s?.today.profit)} icon={Coins} tone="success" loading={summary.isLoading} hint={s && <Trend now={s.today.profit} before={s.yesterday.profit} />} />
+        {canCost && (
+          <StatCard label="Laba Kotor Hari Ini" value={formatRupiah(s?.today.profit ?? 0)} icon={Coins} tone="success" loading={summary.isLoading} hint={s && <Trend now={s.today.profit ?? 0} before={s.yesterday.profit ?? 0} />} />
+        )}
         <StatCard
           label="Produk Stok Menipis"
           value={formatNumber(s?.low_stock_count)}
@@ -139,7 +142,9 @@ export default function DashboardPage() {
                           <>
                             <p className="mb-1 font-semibold">{formatDate(String(p.date), "EEEE, d MMM yyyy")}</p>
                             <p>Penjualan: <b>{formatRupiah(Number(p.sales))}</b></p>
-                            <p className="text-muted-foreground">{p.transactions} transaksi · laba {formatRupiah(Number(p.profit))}</p>
+                            <p className="text-muted-foreground">
+                              {p.transactions} transaksi{canCost && <> · laba {formatRupiah(Number(p.profit))}</>}
+                            </p>
                           </>
                         )}
                       />

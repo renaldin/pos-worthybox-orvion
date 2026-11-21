@@ -5,7 +5,9 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\HeldSaleController;
+use App\Http\Controllers\Api\V1\IngredientController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\RecipeController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SaleController;
@@ -130,8 +132,35 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::post('purchases', [StockController::class, 'storePurchase'])->middleware('permission:purchases.create')->name('purchases.store');
         Route::get('purchases/{purchase}', [StockController::class, 'showPurchase'])->middleware('permission:purchases.view')->name('purchases.show');
 
+        // Data Komposisi (bahan baku)
+        Route::prefix('ingredients')->name('ingredients.')->group(function () {
+            Route::get('options', [IngredientController::class, 'options'])->middleware('permission:ingredients.view|recipes.view')->name('options');
+            Route::get('/', [IngredientController::class, 'index'])->middleware('permission:ingredients.view')->name('index');
+            Route::post('/', [IngredientController::class, 'store'])->middleware('permission:ingredients.create')->name('store');
+            Route::get('{ingredient}', [IngredientController::class, 'show'])->middleware('permission:ingredients.view')->name('show');
+            Route::put('{ingredient}', [IngredientController::class, 'update'])->middleware('permission:ingredients.update')->name('update');
+            Route::delete('{ingredient}', [IngredientController::class, 'destroy'])->middleware('permission:ingredients.delete')->name('destroy');
+            Route::post('{ingredient}/stock', [IngredientController::class, 'adjustStock'])->middleware('permission:ingredients.stock')->name('stock');
+            Route::get('{ingredient}/movements', [IngredientController::class, 'movements'])->middleware('permission:ingredients.view')->name('movements');
+        });
+
+        // Resep produk, kalkulator HPP, log resep, produksi
+        Route::get('recipes', [RecipeController::class, 'index'])->middleware('permission:recipes.view')->name('recipes.index');
+        Route::get('recipe-logs', [RecipeController::class, 'allLogs'])->middleware('permission:recipes.view')->name('recipes.logs.all');
+        Route::get('productions', [RecipeController::class, 'productions'])->middleware('permission:recipes.view|recipes.produce')->name('productions.index');
+        Route::prefix('recipes/{product}')->name('recipes.')->group(function () {
+            Route::get('/', [RecipeController::class, 'show'])->middleware('permission:recipes.view')->name('show');
+            Route::put('/', [RecipeController::class, 'update'])->middleware('permission:recipes.manage')->name('update');
+            Route::delete('/', [RecipeController::class, 'destroy'])->middleware('permission:recipes.manage')->name('destroy');
+            Route::get('logs', [RecipeController::class, 'logs'])->middleware('permission:recipes.view')->name('logs');
+            Route::post('logs/{log}/restore', [RecipeController::class, 'restore'])->middleware('permission:recipes.manage')->name('restore');
+            Route::post('apply-cost', [RecipeController::class, 'applyCost'])->middleware('permission:recipes.manage')->name('apply-cost');
+            Route::post('apply-price', [RecipeController::class, 'applyPrice'])->middleware('permission:recipes.manage')->name('apply-price');
+            Route::post('produce', [RecipeController::class, 'produce'])->middleware('permission:recipes.produce')->name('produce');
+        });
+
         // Laporan
-        Route::get('reports/{type}', [ReportController::class, 'show'])->middleware('permission:reports.view')->name('reports.show');
+        Route::get('reports/{type}',[ReportController::class, 'show'])->middleware('permission:reports.view')->name('reports.show');
         Route::get('reports/{type}/export', [ReportController::class, 'export'])->middleware('permission:reports.export')->name('reports.export');
 
         // User & role

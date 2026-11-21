@@ -35,7 +35,8 @@ class ProductRequest extends FormRequest
             'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
             'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')->whereNull('deleted_at')],
             'description' => ['nullable', 'string', 'max:2000'],
-            'purchase_price' => ['required', 'integer', 'min:0', 'max:999999999999'],
+            // Tanpa izin lihat harga beli: field diabaikan (tidak bisa diubah/di-nol-kan).
+            'purchase_price' => [$this->user()?->can('products.view-cost') ? 'required' : 'exclude', 'integer', 'min:0', 'max:999999999999'],
             'selling_price' => ['required', 'integer', 'min:0', 'max:999999999999'],
             'stock' => [$creating ? 'nullable' : 'prohibited', 'integer', 'min:0'],
             'min_stock' => ['nullable', 'integer', 'min:0'],

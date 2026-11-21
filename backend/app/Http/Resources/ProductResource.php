@@ -23,7 +23,8 @@ class ProductResource extends JsonResource
             'unit_id' => $this->unit_id,
             'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->name] : null),
             'unit' => $this->whenLoaded('unit', fn () => $this->unit ? ['id' => $this->unit->id, 'name' => $this->unit->name, 'abbreviation' => $this->unit->abbreviation] : null),
-            'purchase_price' => $this->purchase_price,
+            // Harga beli/HPP hanya untuk yang punya izin products.view-cost (kasir tidak).
+            'purchase_price' => $request->user()?->can('products.view-cost') ? $this->purchase_price : null,
             'selling_price' => $this->selling_price,
             'stock' => $this->stock,
             'min_stock' => $this->min_stock,

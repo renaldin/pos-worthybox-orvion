@@ -1,6 +1,6 @@
 # POS Kasir — Laravel API + Next.js (Static Export)
 
-Aplikasi **Point of Sales** untuk toko/UMKM: kasir (barcode, diskon, pajak, split payment, hold, struk 58/80mm), shift kasir, master data, manajemen stok (pembelian, penyesuaian, stock opname, kartu stok), void & retur, dashboard, laporan (Excel/PDF), role & permission dinamis, log aktivitas, dan backup.
+Aplikasi **Point of Sales** untuk toko/UMKM: kasir (barcode, diskon, pajak, split payment, hold, struk 58/80mm), shift kasir, master data, manajemen stok (pembelian, penyesuaian, stock opname, kartu stok), **Data Komposisi bahan & kalkulator resep/HPP** (dengan log versi resep dan produksi), void & retur, dashboard, laporan (Excel/PDF), role & permission dinamis, log aktivitas, dan backup.
 
 Dirancang untuk **shared hosting cPanel tanpa Node.js**:
 
@@ -17,6 +17,8 @@ Dirancang untuk **shared hosting cPanel tanpa Node.js**:
 4. [Panduan deploy ke cPanel](#4-panduan-deploy-ke-cpanel)
    - [4.6 Cron job (scheduler & perintah tanpa Terminal)](#46-cron-job-scheduler--perintah-artisan-tanpa-terminal)
    - [4.9 Ringkasan deploy TANPA Terminal/SSH](#49-ringkasan-deploy-tanpa-terminalssh-alur-yang-dipakai-di-hosting-ini)
+   - [4.10 Deploy fitur baru / update aplikasi](#410-deploy-fitur-baru--update-aplikasi-manual-step-by-step)
+   - [4.11 Cara pakai Komposisi & Resep](#411-cara-pakai-fitur-komposisi--resep-revisi-20-11-2026)
 5. [Checklist keamanan produksi](#5-checklist-keamanan-produksi)
 6. [Troubleshooting](#6-troubleshooting)
 7. [Akun & role bawaan](#7-akun--role-bawaan)
@@ -336,7 +338,7 @@ npm ci
 npm run build                                      # menghasilkan folder out/ (butuh Node 20.9+)
 ```
 
-> Pakai **`.env.production.local`**, bukan `.env.production`: Next.js memprioritaskan `.env.local` (berisi `localhost:8000`) di atas `.env.production`, sehingga build bisa diam-diam mengarah ke localhost. Cek hasilnya: `grep -rl "localhost:8000" out` harus kosong.
+> Pakai **`.env.production.local`**, bukan `.env.production`: Next.js memprioritaskan `.env.local` (berisi `localhost:8000`) di atas `.env.production`, sehingga build bisa diam-diam mengarah ke localhost. Cek hasilnya: `@(Get-ChildItem out -Recurse -File | Select-String "localhost:8000" -List).Count` (PowerShell) harus `0`.
 
 **Upload:** kompres **isi** folder `out/` (termasuk file tersembunyi `.htaccess`), upload ke document root `app.pos-orvion.orvionspace.com` (atau `public_html`), lalu extract.
 
@@ -385,6 +387,512 @@ Urutan lengkap bila cPanel tidak menyediakan Terminal. Semua dikerjakan lewat br
 
 > Upload lewat FTP sering terputus untuk file besar bila koneksi upload lambat/tidak stabil. Pakai **File Manager → Upload** dari jaringan yang stabil, atau upload zip lalu Extract di server (jauh lebih cepat daripada ribuan file `vendor/` satu per satu).
 
+### 4.10 Deploy fitur baru / update aplikasi (manual, step by step)
+
+Panduan ini untuk meng-update aplikasi yang **sudah online**. Semua dikerjakan sendiri: membuat paket di komputer lokal, lalu upload lewat cPanel **File Manager** (tanpa Terminal di hosting).
+
+Prinsipnya: **hanya file backend yang berubah** yang diupload, frontend di-build ulang dan diupload utuh, sedangkan `.env` & `vendor/` di server **tidak disentuh**.
+
+**Ringkasan urutan:**
+
+| # | Tahap | Di mana |
+|---|---|---|
+| 0 | Uji perubahan di komputer lokal | Komputer (PowerShell + browser) |
+| 1 | Backup database & file | Aplikasi + cPanel |
+| 2 | Commit perubahan ke Git | Komputer (PowerShell) |
+| 3 | Tentukan **BASE commit** (versi yang sedang online) | Komputer (PowerShell) |
+| 4 | Buat paket backend (`backend-update.zip`) | Komputer (PowerShell) |
+| 5 | Buat paket frontend (`frontend-upload.zip`) | Komputer (PowerShell) |
+| 6 | Upload & extract backend | cPanel File Manager |
+| 7 | Jalankan migrasi & sinkron permission (cron B1) | cPanel Cron Jobs |
+| 8 | Upload & extract frontend | cPanel File Manager |
+| 9 | Cek hasil & atur permission | Browser |
+| 10 | Tandai versi yang sudah online (tag Git) | Komputer (PowerShell) |
+
+> **Waktu deploy:** lakukan saat toko **tutup / sepi** (tidak ada kasir yang sedang transaksi). Selama Tahap 6–8 aplikasi bisa sebentar error atau tampil campuran versi lama-baru. Siapkan waktu ± 30–60 menit.
+
+#### Persiapan (sekali saja)
+
+- **PowerShell** (bawaan Windows / terminal VS Code). Jalankan perintah **satu per satu**, tunggu selesai, baru perintah berikutnya. Jangan tutup jendela PowerShell di tengah tahap 3–4, karena variabel `$BASE` dan `$files` hilang bila jendela ditutup (bila terlanjur, ulangi dari tahap 3).
+- **Git** terpasang: `git --version` harus menampilkan versi.
+- **Node.js 20.9+** untuk build frontend: `node -v`. Bila lebih lama dan memakai nvm: `nvm use 24`.
+- File `frontend/.env.production.local` berisi `NEXT_PUBLIC_API_URL=https://api.pos-orvion.orvionspace.com` (lihat [bagian 3](#3-contoh-file-environment)).
+- File [`deploy/app-htaccess-cpanel.txt`](deploy/app-htaccess-cpanel.txt) berisi blok `.htaccess` bawaan cPanel untuk folder frontend (sudah tersedia di repo).
+
+#### Tahap 0 — Uji perubahan di komputer lokal
+
+Jangan deploy sebelum perubahan dicoba di komputer sendiri.
+
+1. Nyalakan **XAMPP** → *Start* **MySQL** (database lokal `pos_db`).
+2. Masuk ke folder backend.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales\backend
+   ```
+
+3. Pasang dependensi lengkap (termasuk untuk test). Perlu dijalankan bila sebelumnya pernah `composer install --no-dev`.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   composer install
+   ```
+
+4. Jalankan migrasi database lokal (bila ada tabel baru).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   php artisan migrate
+   ```
+
+5. Sinkronkan permission baru di database lokal.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   php artisan db:seed --class=RolePermissionSeeder
+   ```
+
+6. Jalankan test otomatis. Harus berakhir dengan `Tests: ... passed` tanpa `failed`.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   php artisan test
+   ```
+
+7. Jalankan backend lokal (biarkan jendela ini terbuka).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   php artisan serve
+   ```
+
+8. Buka **jendela PowerShell baru**, jalankan frontend lokal (biarkan terbuka).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales\frontend
+   ```
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   npm run dev
+   ```
+
+9. Buka `http://localhost:3000` di browser → login → coba semua fitur yang diubah, termasuk dengan akun kasir.
+10. Selesai menguji: tekan **Ctrl+C** di kedua jendela untuk menghentikan server lokal.
+
+#### Tahap 1 — Backup
+
+1. Login aplikasi sebagai Owner → *Pengaturan → Backup* → **Unduh Backup Sekarang** → simpan file `.sql`.
+2. cPanel → **File Manager** → klik kanan folder `pos-backend` → **Compress** → *Zip Archive* → simpan (atau download) zip-nya sebagai cadangan file.
+
+#### Tahap 2 — Commit perubahan ke Git
+
+Paket backend dibuat dari selisih Git, jadi semua perubahan **harus di-commit**. File baru yang belum di-commit **tidak ikut** paket.
+
+1. Masuk ke folder project.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales
+   ```
+
+2. Lihat file yang berubah. Kolom kiri: `M` = diubah, `??` = file baru, `D` = dihapus.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git status --short
+   ```
+
+3. Tandai semua perubahan.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git add -A
+   ```
+
+4. Simpan (commit). Ganti teks di dalam tanda kutip sesuai revisinya.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git commit -m "Revisi 20-11-2026: komposisi, resep & HPP"
+   ```
+
+5. Pastikan sudah bersih (tidak ada output = semua sudah di-commit).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git status --short
+   ```
+
+#### Tahap 3 — Tentukan BASE commit (versi yang sedang online)
+
+**BASE** = commit yang **sedang berjalan di server**. Paket backend berisi file yang berubah **antara BASE dan HEAD** (HEAD = commit terbaru di komputer Anda).
+
+Setiap kali deploy selesai, commit yang di-deploy diberi **tag** `deploy-YYYYMMDD` (Tahap 10). Jadi BASE = **tag `deploy-...` yang paling baru**.
+
+1. Masuk ke folder project (bila belum).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales
+   ```
+
+2. Tampilkan riwayat commit beserta tag-nya (paling atas = terbaru).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git log --oneline --decorate -15
+   ```
+
+   Contoh hasil:
+
+   ```
+   a1b2c3d (HEAD -> main) Revisi 20-11-2026: komposisi, resep & HPP     <- akan di-deploy (HEAD)
+   dce889d (tag: deploy-20261120) initial commit                            <- sedang online (BASE)
+   ```
+
+   Kode di kolom kiri (`a1b2c3d`, `dce889d`) adalah **hash commit**. Tulisan `tag: deploy-...` menandai versi yang pernah di-deploy.
+
+3. Tampilkan BASE secara otomatis (tag `deploy-...` terbaru):
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git describe --tags --abbrev=0 --match "deploy-*"
+   ```
+
+   - Bila tampil nama tag (mis. `deploy-20261120`) → itulah BASE, lanjut ke langkah 5.
+   - Bila muncul error `fatal: No names found` → belum pernah ada tag, lakukan langkah 4.
+
+4. **Hanya bila belum ada tag** (deploy update pertama). Tandai commit yang sedang online.
+   Untuk project ini, versi yang online sejak 20-11-2026 adalah commit **`dce889d`** ("initial commit"):
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git tag deploy-20261120 dce889d
+   ```
+
+   Lalu ulangi langkah 3 → harus tampil `deploy-20261120`.
+
+   > Untuk project/hosting lain: lihat `git log --oneline` dan pilih commit yang **sama dengan isi server** saat ini (biasanya commit terakhir sebelum perubahan baru).
+
+5. Simpan BASE ke variabel:
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $BASE = git describe --tags --abbrev=0 --match "deploy-*"
+   ```
+
+6. Cek isinya (harus tampil nama tag, tidak boleh kosong):
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $BASE
+   ```
+
+7. Pastikan BASE **berbeda** dengan HEAD. Bila kedua hash sama, berarti belum ada commit baru (ulangi Tahap 2) atau versi ini sudah online.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git log -1 --format="%h  %s" $BASE
+   ```
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git log -1 --format="%h  %s" HEAD
+   ```
+
+#### Tahap 4 — Buat paket backend (hanya file yang berubah)
+
+> Lanjutkan di jendela PowerShell yang sama dengan Tahap 3 (variabel `$BASE` masih dipakai).
+
+1. Masuk ke folder backend.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales\backend
+   ```
+
+2. Lihat daftar file yang berubah / baru.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git diff --name-only --relative --diff-filter=AMR $BASE HEAD -- .
+   ```
+
+   > Jika **tidak ada output**: perubahan belum di-commit (Tahap 2) atau `$BASE` kosong / sama dengan HEAD (Tahap 3).
+
+3. Cek file yang **dihapus**. Bila ada output, **catat**: file tersebut harus dihapus juga di server pada Tahap 6.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git diff --name-only --relative --diff-filter=D $BASE HEAD -- .
+   ```
+
+4. Cek apakah dependensi berubah. Bila **ada output**, baca catatan di akhir tahap ini.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git diff --name-only $BASE HEAD -- composer.json composer.lock
+   ```
+
+5. Cek apakah ada migrasi baru. Bila ada output, Tahap 7 (cron B1) **wajib**.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git diff --name-only --relative --diff-filter=A $BASE HEAD -- database/migrations
+   ```
+
+6. Simpan daftar file yang berubah ke variabel (tanpa folder `tests/`). Salin **persis**, termasuk `@(` di awal dan `)` di akhir — tanpa itu, bila hanya 1 file yang berubah, zip gagal.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $files = @(git diff --name-only --relative --diff-filter=AMR $BASE HEAD -- . | Where-Object { $_ -notlike "tests/*" })
+   ```
+
+7. Cek jumlahnya (harus lebih dari 0).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $files.Count
+   ```
+
+8. Hapus zip lama (bila ada).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   Remove-Item ..\backend-update.zip -ErrorAction SilentlyContinue
+   ```
+
+9. Buat zip.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   tar.exe -a -c -f ..\backend-update.zip @files
+   ```
+
+10. Cek isi zip (daftar file harus sama dengan langkah 2, tanpa `tests/`).
+
+    **▶ Jalankan di terminal (PowerShell):**
+    ```powershell
+    tar.exe -tf ..\backend-update.zip
+    ```
+
+Hasil: `d:\Kerja\orvion\project\umk\point-of-sales\backend-update.zip`.
+
+> - Pakai `tar.exe` (bukan `Compress-Archive`): `Compress-Archive` di PowerShell 5.1 menyimpan path dengan `\` sehingga folder bisa rusak saat di-extract di cPanel (Linux).
+> - Bila langkah 4 ada output (`composer.lock` berubah): jalankan `composer install --no-dev --optimize-autoloader`, upload backend **lengkap** (dengan `vendor/`, **tanpa** `.env`) seperti [4.9](#49-ringkasan-deploy-tanpa-terminalssh-alur-yang-dipakai-di-hosting-ini), lalu jalankan `composer install` lagi di lokal agar test bisa dipakai.
+> - `.env` tidak pernah ikut (tidak dilacak Git). Bila revisi butuh variabel `.env` baru, tambahkan manual di server (File Manager → `pos-backend/.env` → Edit).
+
+#### Tahap 5 — Buat paket frontend
+
+1. Masuk ke folder frontend.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales\frontend
+   ```
+
+2. Cek versi Node (harus **v20.9 atau lebih baru**). Bila lebih lama: `nvm use 24`, lalu cek lagi.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   node -v
+   ```
+
+3. Pastikan URL API produksi benar (`NEXT_PUBLIC_API_URL=https://api.pos-orvion.orvionspace.com`).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   Get-Content .env.production.local
+   ```
+
+4. Cek apakah ada library baru (bila **ada output**, jalankan `npm ci` dan tunggu selesai).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git diff --name-only $BASE HEAD -- package-lock.json
+   ```
+
+5. Hapus hasil build lama.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   Remove-Item out -Recurse -Force -ErrorAction SilentlyContinue
+   ```
+
+6. Build (± 1–2 menit). Berhasil bila muncul `✓ Compiled successfully` dan daftar halaman.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   npm run build
+   ```
+
+7. Pastikan tidak ada alamat `localhost` (hasil harus **0**).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   @(Get-ChildItem out -Recurse -File | Select-String "localhost:8000" -List).Count
+   ```
+
+8. Gabungkan `.htaccess` (aktifkan paksa HTTPS + tambahkan blok cPanel). Jalankan **4 baris berikut satu per satu**:
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $h = [IO.File]::ReadAllText("$PWD\out\.htaccess")
+   ```
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $h = $h.Replace("    # RewriteCond %{HTTPS} !=on", "    RewriteCond %{HTTPS} !=on").Replace("    # RewriteRule ^ https://", "    RewriteRule ^ https://")
+   ```
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   $h += [IO.File]::ReadAllText("$PWD\..\deploy\app-htaccess-cpanel.txt")
+   ```
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   [IO.File]::WriteAllText("$PWD\out\.htaccess", $h, (New-Object Text.UTF8Encoding $false))
+   ```
+
+9. Cek hasilnya: harus tampil baris `RewriteCond %{HTTPS} !=on` **dan** `# END cPanel-generated ...`.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   Select-String -Path out\.htaccess -Pattern "RewriteCond %\{HTTPS\}|END cPanel"
+   ```
+
+   > Jangan memakai `Set-Content`/`Out-File` untuk `.htaccess`: di PowerShell 5.1 keduanya menambah BOM di awal file yang bisa membuat Apache error 500.
+
+10. Hapus zip lama (bila ada).
+
+    **▶ Jalankan di terminal (PowerShell):**
+    ```powershell
+    Remove-Item ..\frontend-upload.zip -ErrorAction SilentlyContinue
+    ```
+
+11. Zip **isi** folder `out` (bukan folder frontend).
+
+    **▶ Jalankan di terminal (PowerShell):**
+    ```powershell
+    tar.exe -a -c -f ..\frontend-upload.zip -C out .
+    ```
+
+Hasil: `d:\Kerja\orvion\project\umk\point-of-sales\frontend-upload.zip`.
+
+#### Tahap 6 — Upload backend
+
+1. cPanel → **File Manager** → buka folder **`pos-backend`** (`/home/orvionsp/pos-backend`).
+2. Klik **Upload** → pilih `backend-update.zip` → tunggu 100% → kembali ke folder.
+3. Klik kanan `backend-update.zip` → **Extract** → tujuan `/home/orvionsp/pos-backend` → **Extract File(s)**. File lama akan tertimpa.
+4. Klik kanan `backend-update.zip` → **Delete**.
+5. Bila Tahap 4 langkah 3 menampilkan file yang dihapus, hapus juga file tersebut di `pos-backend`.
+
+#### Tahap 7 — Migrasi & sinkron permission (cron B1)
+
+1. cPanel → **Cron Jobs** → *Add New Cron Job* → *Common Settings*: **Once Per Minute**.
+2. Isi kolom *Command* dengan baris berikut (salin utuh, satu baris) → **Add New Cron Job**:
+
+   ```
+   cd /home/orvionsp/pos-backend && { /usr/local/bin/php artisan migrate --force && /usr/local/bin/php artisan db:seed --class=RolePermissionSeeder --force && /usr/local/bin/php artisan optimize:clear; } >> storage/logs/cron-once.log 2>&1
+   ```
+
+3. Tunggu 1–2 menit → File Manager → buka `pos-backend/storage/logs/cron-once.log` (klik kanan → View). Berhasil bila ada:
+   - `DONE` untuk tiap migrasi baru (atau `Nothing to migrate`),
+   - `Seeding database`,
+   - `Caches cleared successfully`.
+4. **Segera hapus cron tersebut** (Cron Jobs → *Current Cron Jobs* → Delete). Jangan hapus cron `schedule:run`.
+5. Hapus file `cron-once.log`.
+6. Buka `https://api.pos-orvion.orvionspace.com/api/v1/health` → harus `"status":"ok","database":true`.
+
+> Tahap ini aman dijalankan walau tidak ada migrasi/permission baru (hasilnya `Nothing to migrate`).
+
+#### Tahap 8 — Upload frontend
+
+1. File Manager → buka folder **`app.pos-orvion.orvionspace.com`**.
+2. **Upload** `frontend-upload.zip` → tunggu 100% → kembali ke folder.
+3. Klik kanan zip → **Extract** → tujuan folder yang sama (`/home/orvionsp/app.pos-orvion.orvionspace.com`) → file lama tertimpa.
+4. Hapus `frontend-upload.zip`.
+
+#### Tahap 9 — Cek hasil
+
+1. Buka `https://app.pos-orvion.orvionspace.com` → tekan **Ctrl+Shift+R** (muat ulang tanpa cache).
+2. Login Owner → coba fitur baru. Revisi 20-11-2026: menu **Produksi → Data Komposisi** dan **Resep & HPP** muncul.
+3. Bila revisi menambah permission: *Pengaturan → Role & Akses* → centang permission baru untuk role lain (Owner otomatis punya semua). Revisi 20-11-2026: `Lihat Harga Beli, HPP & Laba`, `Data Komposisi (Bahan)`, `Resep & Kalkulator HPP` untuk Admin/Manajer bila perlu — **jangan** untuk Kasir.
+4. Login dengan akun kasir → pastikan menu & data manajemen tidak terlihat.
+
+#### Tahap 10 — Tandai versi yang sudah online
+
+Wajib, agar deploy berikutnya otomatis memakai versi ini sebagai BASE (Tahap 3).
+
+1. Masuk ke folder project.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   cd d:\Kerja\orvion\project\umk\point-of-sales
+   ```
+
+2. Buat tag dengan tanggal hari ini (mis. `deploy-20261121`).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git tag "deploy-$(Get-Date -Format yyyyMMdd)"
+   ```
+
+   > Bila deploy dua kali di hari yang sama, tag kedua ditolak (`already exists`); pakai `git tag "deploy-$(Get-Date -Format yyyyMMdd-HHmm)"`.
+
+3. Cek: tag baru harus menempel di commit terbaru (HEAD).
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git log --oneline --decorate -3
+   ```
+
+4. (Disarankan) Kirim commit & tag ke repository online (GitHub/GitLab) sebagai cadangan kode. Lewati bila tidak memakai repository online.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git push
+   ```
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   git push --tags
+   ```
+
+5. (Opsional) Hapus paket zip di komputer agar tidak tertukar dengan paket berikutnya.
+
+   **▶ Jalankan di terminal (PowerShell):**
+   ```powershell
+   Remove-Item backend-update.zip, frontend-upload.zip -ErrorAction SilentlyContinue
+   ```
+
+#### Bila terjadi masalah
+
+| Gejala | Tindakan |
+|---|---|
+| Tahap 4 langkah 2 tidak ada output | Perubahan belum di-commit (Tahap 2), atau `$BASE` kosong karena jendela PowerShell sempat ditutup (ulangi Tahap 3). |
+| `fatal: No names found` di Tahap 3 | Belum ada tag deploy: lakukan Tahap 3 langkah 4. |
+| `tar.exe: Couldn't visit directory` di Tahap 4 | Perintah `$files = ...` tidak memakai `@( ... )`. Ulangi Tahap 4 langkah 6 persis seperti tertulis, lalu langkah 8–9. |
+| `php artisan test` gagal di Tahap 0 karena PHPUnit tidak ada | Jalankan `composer install` (tanpa `--no-dev`) di folder backend. |
+| `nvm use 24` gagal / akses ditolak | Buka PowerShell **Run as Administrator**, jalankan `nvm use 24`, lalu tutup dan buka lagi PowerShell biasa. |
+| API error 500 setelah upload backend | Buka `pos-backend/storage/logs/laravel-*.log` (baris `ERROR` terakhir). Bila mendesak, extract kembali zip cadangan dari Tahap 1 untuk mengembalikan file lama. |
+| `cron-once.log` berisi error migrasi | Hapus cron-nya dulu, jangan diulang terus. Data bisa dikembalikan dari file `.sql` Tahap 1 lewat phpMyAdmin → pilih database → Import (file backup sudah berisi `DROP TABLE IF EXISTS`, jadi tabel lama ditimpa). Tabel **baru** dari migrasi revisi tidak ikut terhapus: hapus manual di phpMyAdmin (centang → Drop) agar migrasi berikutnya tidak gagal "table already exists". |
+| Halaman frontend masih versi lama | Ctrl+Shift+R; pastikan zip di-extract di folder `app.` (bukan subfolder). |
+| Menu baru tidak muncul | Cron B1 belum dijalankan (permission belum ada) atau role belum dicentang; logout lalu login lagi. |
+| Error 500 di frontend setelah upload | `.htaccess` rusak/ada BOM: ulangi Tahap 5 langkah 8–11 persis seperti tertulis. |
+| Login gagal / CORS setelah update | Pastikan `.env` server tidak tertimpa (`FRONTEND_URL`, `APP_URL` tetap https). |
+
+### 4.11 Cara pakai fitur Komposisi & Resep (revisi 20-11-2026)
+
+1. *Produksi → Data Komposisi* → tambah bahan sesuai kemasan yang dibeli, mis. **Cabai 1 kg Rp 26.000** → otomatis **Rp 26/gr**; **Penyedap 100 gr Rp 4.400** → **Rp 44/gr**. Isi stok awal bila ada. Tombol **Stok** untuk tambah/kurangi/atur stok bahan (bisa sekaligus perbarui harga kemasan); ikon riwayat untuk melihat semua perubahan stok & harga.
+2. *Produksi → Resep & HPP* → klik produk (mis. *Sambal Terasi*) → tambah bahan + jumlah (Cabai 100 gr, Garam 12 gr, Penyedap 10 gr, …) dan "hasil 1 resep" (mis. 2 botol). HPP per unit, margin, saran harga jual, dan jumlah yang bisa dibuat dari stok bahan dihitung langsung.
+3. **Simpan** → tersimpan sebagai versi (v1, v2, …). Semua versi ada di **Log Resep** dan bisa **dipulihkan**; menghapus resep tidak menghapus log-nya.
+4. **Saran harga jual**: isi target margin → klik **Terapkan sebagai harga jual** untuk langsung mengubah harga jual produk (tercatat di log aktivitas). Harga jual **tetap bisa diubah manual** di *Master Data → Produk*; yang terakhir disimpan yang berlaku.
+5. Opsional: **Terapkan HPP ke harga beli** (mengisi harga beli produk dari HPP resep) dan **Catat Produksi** (stok bahan berkurang, stok produk bertambah, tercatat di Riwayat Produksi & kartu stok).
+
 ---
 
 ## 5. Checklist keamanan produksi
@@ -426,7 +934,7 @@ Urutan lengkap bila cPanel tidak menyediakan Terminal. Semua dikerjakan lewat br
 | **Installer membalas 404** | Normal bila `INSTALL_TOKEN` kosong (sudah terkunci). Untuk instalasi pertama, isi token sementara di `.env`. |
 | **Upload FTP terputus di tengah jalan** | Koneksi upload lambat/tidak stabil. Upload sebagai zip lewat File Manager dari jaringan lain, lalu Extract di server. |
 | **`cron.log` tidak pernah muncul** | Cron belum tersimpan (klik **Edit Line** setelah Edit) atau cron belum aktif di akun. Tes dengan command `date >> /home/USER/pos-backend/storage/logs/cron-test.log`; bila tetap tidak muncul, hubungi support hosting. Command yang berakhiran `>> /dev/null 2>&1` memang tidak membuat file. |
-| **Frontend: build ternyata memanggil `localhost:8000`** | `.env.local` mengalahkan `.env.production`. Pakai `.env.production.local`, build ulang, cek `grep -rl "localhost:8000" out` kosong. |
+| **Frontend: build ternyata memanggil `localhost:8000`** | `.env.local` mengalahkan `.env.production`. Pakai `.env.production.local`, build ulang, cek `@(Get-ChildItem out -Recurse -File \| Select-String "localhost:8000" -List).Count` (PowerShell) harus `0`. |
 
 ---
 
@@ -445,9 +953,13 @@ Dibuat oleh seeder. **Wajib ganti password setelah deploy.**
 | Role | Hak akses |
 |---|---|
 | **Owner** | Semua akses, termasuk pengaturan toko, manajemen role, backup. Tidak dapat dibatasi (`Gate::before`). |
-| **Admin** | Master data, user, laporan, log aktivitas (lihat & export), pembelian. |
-| **Manajer** | Produk, stok (pembelian, penyesuaian, opname), laporan, void & retur, kasir. |
-| **Kasir** | Halaman kasir, buka/tutup shift, riwayat transaksi miliknya. |
+| **Admin** | Master data, user, laporan, log aktivitas (lihat & export), pembelian, Data Komposisi & Resep, lihat harga beli/HPP/laba. |
+| **Manajer** | Produk, stok (pembelian, penyesuaian, opname), Data Komposisi & Resep, laporan, void & retur, kasir, lihat harga beli/HPP/laba. |
+| **Kasir** | Halaman kasir, buka/tutup shift, riwayat transaksi miliknya. **Tidak** dapat melihat harga beli, HPP, laba, supplier, maupun resep. |
+
+**Data manajemen (harga beli / HPP / laba)** dilindungi permission `products.view-cost` ("Lihat Harga Beli, HPP & Laba"). Tanpa izin ini: API mengirim `purchase_price: null`, kolom HPP/laba hilang dari laporan & export, laporan Laba Rugi ditolak (403), laba di dashboard disembunyikan, dan harga beli tidak dapat diubah/ter-reset lewat form maupun import produk.
+
+> Seeder tidak mengubah role yang **sudah ada** (kecuali Owner). Setelah update, centang permission baru (`products.view-cost`, `ingredients.*`, `recipes.*`) untuk Admin/Manajer di *Role & Akses* bila diperlukan.
 
 Role baru dapat dibuat di *Pengaturan → Role & Akses* dengan mencentang permission per modul. Permission ditegakkan di **setiap endpoint** backend (middleware `permission:` + Policy), menu frontend hanya menyesuaikan tampilan.
 
@@ -504,6 +1016,8 @@ point-of-sales/
 | Shift | `GET shifts/current`, `POST shifts/open`, `POST shifts/{id}/close`, `GET shifts`, `GET shifts/{id}` |
 | Transaksi | `GET sales`, `GET sales/{id}`, `GET sales/{id}/receipt`, `POST sales/{id}/void`, `POST sales/{id}/returns`, `GET returns` |
 | Stok | `GET stock/movements`, `GET stock/low`, `GET/POST stock/adjustments`, `GET stock/adjustments/{id}`, `POST stock/opnames`, `GET/POST purchases`, `GET purchases/{id}` |
+| Komposisi | `GET ingredients`, `GET ingredients/options`, `POST ingredients`, `GET/PUT/DELETE ingredients/{id}`, `POST ingredients/{id}/stock` (mode `in\|out\|set`), `GET ingredients/{id}/movements` |
+| Resep & HPP | `GET recipes`, `GET/PUT/DELETE recipes/{productId}`, `GET recipes/{productId}/logs`, `POST recipes/{productId}/logs/{logId}/restore`, `POST recipes/{productId}/apply-cost`, `POST recipes/{productId}/apply-price`, `POST recipes/{productId}/produce`, `GET recipe-logs`, `GET productions` |
 | Laporan | `GET reports/{type}`, `GET reports/{type}/export?format=xlsx\|pdf` — type: `sales-daily, sales-monthly, products, categories, cashiers, payment-methods, profit-loss, stock, shifts` |
 | Pengaturan | `GET/PUT settings`, `POST/DELETE settings/logo` |
 | User & Role | CRUD `users`, `PATCH users/{id}/status`, `POST users/{id}/reset-password`, `GET users/options`, CRUD `roles`, `GET permissions`, `GET roles-list` |
