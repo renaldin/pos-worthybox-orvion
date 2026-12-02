@@ -67,7 +67,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
             'suppliers' => [SupplierController::class, 'supplier'],
         ] as $uri => [$controller, $param]) {
             if (method_exists($controller, 'options')) {
-                Route::get("{$uri}/options", [$controller, 'options'])->middleware("permission:{$uri}.view|products.view|purchases.view")->name("{$uri}.options");
+                $extra = $uri === 'units' ? '|ingredients.view|recipes.view' : '';
+                Route::get("{$uri}/options", [$controller, 'options'])->middleware("permission:{$uri}.view|products.view|purchases.view{$extra}")->name("{$uri}.options");
             }
             Route::get($uri, [$controller, 'index'])->middleware("permission:{$uri}.view")->name("{$uri}.index");
             Route::post($uri, [$controller, 'store'])->middleware("permission:{$uri}.create")->name("{$uri}.store");

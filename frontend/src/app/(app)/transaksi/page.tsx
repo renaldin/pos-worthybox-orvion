@@ -12,6 +12,7 @@ import { type ColumnDef, DataTable, useServerTable } from "@/components/ui/data-
 import { Input, Select } from "@/components/ui/form";
 import { Card, EmptyState } from "@/components/ui/misc";
 import { usePermission } from "@/hooks";
+import { printReceipt } from "@/hooks/use-print-receipt";
 import { api } from "@/lib/api";
 import { formatDateTime, formatRupiah } from "@/lib/format";
 import type { Sale } from "@/types";
@@ -50,7 +51,7 @@ export default function TransaksiPage() {
       header: () => <span className="sr-only">Aksi</span>,
       cell: ({ row }) => (
         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon-sm" onClick={() => window.open(`/struk/?id=${row.original.id}`, "_blank", "width=420,height=640")} aria-label="Cetak ulang struk">
+          <Button variant="ghost" size="icon-sm" onClick={() => printReceipt(row.original.id)} aria-label="Cetak ulang struk">
             <Printer />
           </Button>
           <Button variant="ghost" size="icon-sm" asChild aria-label="Detail">

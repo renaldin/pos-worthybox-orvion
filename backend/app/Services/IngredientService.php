@@ -30,7 +30,7 @@ class IngredientService
         return DB::transaction(function () use ($ingredient, $data) {
             $oldPrice = $this->priceText($ingredient);
             $ingredient->fill($data);
-            $priceChanged = $ingredient->isDirty(['package_price', 'package_qty', 'base_unit']);
+            $priceChanged = $ingredient->isDirty(['package_price', 'package_qty', 'unit_id']);
             $ingredient->save();
 
             if ($priceChanged) {

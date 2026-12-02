@@ -43,7 +43,7 @@ function ProduceModal({ open, onOpenChange, detail, ingredients }: { open: boole
   const usage = recipe.items.map((i) => {
     const ing = ingredients.get(i.ingredient_id) ?? i.ingredient;
     const need = Math.round(((i.qty * qty) / recipe.yield_qty) * 1000) / 1000;
-    return { name: ing?.name ?? "-", base: ing?.base_unit ?? "gr", need, stock: ing?.stock ?? 0, cost: need * (ing?.cost_per_unit ?? 0) };
+    return { name: ing?.name ?? "-", base: ing?.base_unit ?? "", units: ing?.display_units, need, stock: ing?.stock ?? 0, cost: need * (ing?.cost_per_unit ?? 0) };
   });
   const short = usage.filter((u) => u.stock + 0.0005 < u.need);
   const total = usage.reduce((s, u) => s + u.cost, 0);
@@ -100,9 +100,9 @@ function ProduceModal({ open, onOpenChange, detail, ingredients }: { open: boole
               return (
                 <tr key={u.name} className="border-b last:border-0">
                   <td className="py-2">{u.name}</td>
-                  <td className="py-2 text-right tabular-nums">{formatQty(u.need, u.base)}</td>
-                  <td className="py-2 text-right tabular-nums text-muted-foreground">{formatQty(u.stock, u.base)}</td>
-                  <td className={cn("py-2 text-right font-medium tabular-nums", left < -0.0005 && "text-destructive")}>{left < -0.0005 ? `kurang ${formatQty(-left, u.base)}` : formatQty(left, u.base)}</td>
+                  <td className="py-2 text-right tabular-nums">{formatQty(u.need, u.base, u.units)}</td>
+                  <td className="py-2 text-right tabular-nums text-muted-foreground">{formatQty(u.stock, u.base, u.units)}</td>
+                  <td className={cn("py-2 text-right font-medium tabular-nums", left < -0.0005 && "text-destructive")}>{left < -0.0005 ? `kurang ${formatQty(-left, u.base, u.units)}` : formatQty(left, u.base, u.units)}</td>
                 </tr>
               );
             })}
@@ -445,7 +445,7 @@ function RecipeEditor({ detail }: { detail: RecipeDetail }) {
                           </Select>
                           {ing && (
                             <p className={cn("mt-1 text-xs", enough ? "text-muted-foreground" : "text-destructive")}>
-                              Stok {formatQty(ing.stock, ing.base_unit)}
+                              Stok {formatQty(ing.stock, ing.base_unit, ing.display_units)}
                               {!enough && " · tidak cukup untuk 1 resep"}
                               {ing.deleted && " · bahan sudah dihapus"}
                             </p>
@@ -453,7 +453,7 @@ function RecipeEditor({ detail }: { detail: RecipeDetail }) {
                         </td>
                         <td className="px-2 py-2">
                           {ing ? (
-                            <IngredientQtyInput key={`${line.key}-${ing.base_unit}`} size="sm" base={ing.base_unit} value={line.qty} onChange={(v) => update(line.key, { qty: v })} aria-label={`jumlah ${ing.name}`} defaultUnit={ing.base_unit} />
+                            <IngredientQtyInput key={`${line.key}-${ing.base_unit}`} size="sm" base={ing.base_unit} units={ing.display_units} value={line.qty} onChange={(v) => update(line.key, { qty: v })} aria-label={`jumlah ${ing.name}`} defaultUnit={ing.base_unit} />
                           ) : (
                             <span className="flex h-8 items-center text-xs text-muted-foreground">Pilih bahan dulu</span>
                           )}

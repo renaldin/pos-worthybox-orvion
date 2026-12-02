@@ -31,6 +31,7 @@ class ActivityLogger
         'product_delete' => 'Hapus Produk',
         'backup' => 'Backup Database',
         'ingredient_update' => 'Ubah Data Komposisi',
+        'unit_update' => 'Ubah Satuan',
         'recipe_update' => 'Ubah Resep',
         'recipe_delete' => 'Hapus Resep',
         'production' => 'Produksi',

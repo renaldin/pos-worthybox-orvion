@@ -22,7 +22,7 @@ export function SnapshotTable({ items, showStock = false }: { items: RecipeCalcL
         {items.map((i) => (
           <tr key={i.ingredient_id} className="border-b last:border-0">
             <td className="py-2">{i.name}</td>
-            <td className="py-2 text-right tabular-nums">{formatQty(i.qty, i.base_unit, true)}</td>
+            <td className="py-2 text-right tabular-nums">{formatQty(i.qty, i.base_unit)}</td>
             <td className="py-2 text-right tabular-nums text-muted-foreground">{formatUnitCost(i.cost_per_unit, i.base_unit)}</td>
             <td className="py-2 text-right font-medium tabular-nums">{formatRupiah(i.cost)}</td>
             {showStock && <td className="py-2 text-right tabular-nums">{formatQty(i.stock ?? 0, i.base_unit)}</td>}

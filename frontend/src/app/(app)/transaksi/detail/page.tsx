@@ -15,6 +15,7 @@ import { confirmWithReason, Modal } from "@/components/ui/dialog";
 import { Field, NumberStepper, Select, Textarea } from "@/components/ui/form";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/misc";
 import { usePermission } from "@/hooks";
+import { usePrintReceipt } from "@/hooks/use-print-receipt";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/format";
 import type { PaymentMethod, Sale } from "@/types";
@@ -132,6 +133,7 @@ function Detail() {
   const qc = useQueryClient();
   const canVoid = usePermission("sales.void");
   const canReturn = usePermission("sales.return");
+  const { print, printing } = usePrintReceipt();
   const [returnOpen, setReturnOpen] = React.useState(false);
 
   const { data: sale, isLoading, isError } = useQuery({
@@ -186,7 +188,7 @@ function Detail() {
                 <ArrowLeft /> Kembali
               </Link>
             </Button>
-            <Button variant="outline" onClick={() => window.open(`/struk/?id=${sale.id}`, "_blank", "width=420,height=640")}>
+            <Button variant="outline" onClick={() => print(sale.id)} loading={printing}>
               <Printer /> Cetak Struk
             </Button>
             {canReturn && returnable && (

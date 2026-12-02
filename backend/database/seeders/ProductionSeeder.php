@@ -27,8 +27,14 @@ class ProductionSeeder extends Seeder
         );
         $owner->syncRoles([Permissions::OWNER]);
 
-        foreach ([['Pieces', 'Pcs'], ['Botol', 'Btl'], ['Bungkus', 'Bks'], ['Kotak', 'Box'], ['Kilogram', 'Kg'], ['Gram', 'gr'], ['Liter', 'L'], ['Lusin', 'Lsn'], ['Cup', 'Cup'], ['Porsi', 'Prs']] as [$name, $abbr]) {
-            Unit::firstOrCreate(['name' => $name], ['abbreviation' => $abbr]);
+        // Satuan dasar (factor 1). Bisa ditambah/diubah user di menu Master Data → Satuan.
+        $base = [];
+        foreach ([['Pieces', 'Pcs'], ['Gram', 'gr'], ['Mililiter', 'ml'], ['Botol', 'Btl'], ['Bungkus', 'Bks'], ['Kotak', 'Box'], ['Cup', 'Cup'], ['Porsi', 'Prs']] as [$name, $abbr]) {
+            $base[$abbr] = Unit::firstOrCreate(['name' => $name], ['abbreviation' => $abbr, 'factor' => 1])->id;
+        }
+        // Satuan turunan + konversi ke satuan dasarnya
+        foreach ([['Kilogram', 'Kg', 'gr', 1000], ['Ons', 'Ons', 'gr', 100], ['Liter', 'L', 'ml', 1000], ['Lusin', 'Lsn', 'Pcs', 12]] as [$name, $abbr, $of, $factor]) {
+            Unit::firstOrCreate(['name' => $name], ['abbreviation' => $abbr, 'base_unit_id' => $base[$of], 'factor' => $factor]);
         }
     }
 }

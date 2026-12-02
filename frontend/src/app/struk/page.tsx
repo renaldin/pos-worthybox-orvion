@@ -11,12 +11,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/format";
 import { waNumber } from "@/lib/utils";
 import { useAuth } from "@/stores/auth";
-import type { Sale } from "@/types";
-
-interface ReceiptData {
-  sale: Sale;
-  store: { name: string; address: string; phone: string; logo_url: string | null; header: string; footer: string; paper: "58" | "80"; tax_name: string };
-}
+import type { ReceiptData } from "@/types";
 
 function Row({ left, right, bold }: { left: React.ReactNode; right: React.ReactNode; bold?: boolean }) {
   return (

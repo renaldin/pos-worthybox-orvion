@@ -14,15 +14,15 @@ import { Badge, Card, CardBody, EmptyState } from "@/components/ui/misc";
 import { usePermission } from "@/hooks";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { formatDateTime, formatRupiah } from "@/lib/format";
-import { BASE_UNITS, formatPackage, formatQty, formatUnitCost } from "@/lib/ingredient";
+import { conversionText, formatPackage, formatQty, formatUnitCost } from "@/lib/ingredient";
 import { cn } from "@/lib/utils";
-import type { BaseUnit, Ingredient, IngredientMovement, Supplier } from "@/types";
+import type { BaseUnitOption, Ingredient, IngredientMovement, Supplier } from "@/types";
 
 // ------------------------------------------------------------------ Form tambah / ubah bahan
 
 interface FormState {
   name: string;
-  base_unit: BaseUnit;
+  unit_id: string;
   package_qty: number;
   package_price: number;
   stock: number;
@@ -32,15 +32,19 @@ interface FormState {
   is_active: boolean;
 }
 
-const EMPTY: FormState = { name: "", base_unit: "gr", package_qty: 1000, package_price: 0, stock: 0, min_stock: 0, supplier_id: "", notes: "", is_active: true };
+const EMPTY: FormState = { name: "", unit_id: "", package_qty: 1, package_price: 0, stock: 0, min_stock: 0, supplier_id: "", notes: "", is_active: true };
+
+/** Isi kemasan awal yang wajar: konversi terbesar (mis. 1 Kg = 1000 gr), atau 1. */
+const defaultPackQty = (u?: BaseUnitOption) => Math.max(1, ...(u?.conversions ?? []).map((c) => c.factor));
 
 function IngredientForm({ open, onOpenChange, editing }: { open: boolean; onOpenChange: (v: boolean) => void; editing: Ingredient | null }) {
   const qc = useQueryClient();
+  const canUnits = usePermission("units.create");
   const [form, setForm] = React.useState<FormState>(() =>
     editing
       ? {
           name: editing.name,
-          base_unit: editing.base_unit,
+          unit_id: editing.unit_id ? String(editing.unit_id) : "",
           package_qty: editing.package_qty,
           package_price: editing.package_price,
           stock: editing.stock,
@@ -58,6 +62,18 @@ function IngredientForm({ open, onOpenChange, editing }: { open: boolean; onOpen
     enabled: open,
     retry: false,
   });
+  // Satuan dasar dari master Satuan (+ konversinya, mis. Gram: gr, Ons, Kg)
+  const { data: units, isLoading: unitsLoading } = useQuery({
+    queryKey: ["units", "options", "base"],
+    queryFn: async () => (await api.get<{ data: BaseUnitOption[] }>("/units/options", { params: { base: 1 } })).data.data,
+    enabled: open,
+  });
+  // Bahan baru: default satuan dasar pertama yang punya konversi (mis. Gram) sampai user memilih sendiri
+  const defaultUnit = !editing ? (units?.find((u) => u.conversions.length > 1) ?? units?.[0]) : undefined;
+  const unitId = form.unit_id || (defaultUnit ? String(defaultUnit.id) : "");
+  const unit = units?.find((u) => String(u.id) === unitId);
+  const base = unit?.abbreviation ?? editing?.base_unit ?? "";
+  const conversions = unit?.conversions ?? editing?.display_units;
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
   const perUnit = form.package_qty > 0 ? form.package_price / form.package_qty : 0;
@@ -66,6 +82,7 @@ function IngredientForm({ open, onOpenChange, editing }: { open: boolean; onOpen
     mutationFn: async () => {
       const payload = {
         ...form,
+        unit_id: unitId ? Number(unitId) : null,
         supplier_id: form.supplier_id ? Number(form.supplier_id) : null,
         notes: form.notes || null,
         ...(editing ? { stock: undefined } : {}),
@@ -91,7 +108,7 @@ function IngredientForm({ open, onOpenChange, editing }: { open: boolean; onOpen
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? `Ubah ${editing.name}` : "Tambah Bahan Komposisi"}
-      description="Harga per gram/ml/pcs dihitung otomatis dari harga kemasan."
+      description="Harga per satuan dasar (mis. per gram) dihitung otomatis dari harga kemasan."
       size="lg"
       footer={
         <>
@@ -108,40 +125,56 @@ function IngredientForm({ open, onOpenChange, editing }: { open: boolean; onOpen
         <Field label="Nama Bahan" htmlFor="ing-name" required error={errors.name} className="sm:col-span-2">
           <Input id="ing-name" autoFocus value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="contoh: Cabai Merah" />
         </Field>
-        <Field label="Satuan Dasar" htmlFor="ing-unit" required error={errors.base_unit} hint={BASE_UNITS.find((u) => u.value === form.base_unit)?.hint} className="sm:col-span-2">
+        <Field
+          label="Satuan Dasar"
+          htmlFor="ing-unit"
+          required
+          error={errors.unit_id}
+          hint={
+            editing && (editing.recipes_count ?? 0) > 0
+              ? "Tidak bisa diganti karena bahan sudah dipakai di resep."
+              : conversions && conversions.length > 1
+                ? `Input bisa memakai: ${conversions.map((c) => (c.factor === 1 ? c.abbreviation : conversionText(c, base))).join(" · ")}`
+                : canUnits
+                  ? "Satuan & konversi (mis. 1 Kg = 1000 gr) diatur di Master Data → Satuan."
+                  : undefined
+          }
+          className="sm:col-span-2"
+        >
           <Select
             id="ing-unit"
-            value={form.base_unit}
-            disabled={!!editing && (editing.recipes_count ?? 0) > 0}
+            value={unitId}
+            disabled={unitsLoading || (!!editing && (editing.recipes_count ?? 0) > 0)}
             onChange={(e) => {
-              const u = e.target.value as BaseUnit;
-              setForm((f) => ({ ...f, base_unit: u, package_qty: u === "pcs" ? 1 : 1000 }));
+              const u = units?.find((x) => String(x.id) === e.target.value);
+              setForm((f) => ({ ...f, unit_id: e.target.value, package_qty: defaultPackQty(u) }));
             }}
           >
-            {BASE_UNITS.map((u) => (
-              <option key={u.value} value={u.value}>
-                {u.label}
+            {!unitId && <option value="">{unitsLoading ? "Memuat satuan..." : "— Pilih satuan dasar —"}</option>}
+            {units?.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name} ({u.abbreviation})
               </option>
             ))}
           </Select>
         </Field>
         <Field label="Isi per Kemasan" htmlFor="ing-pack" required error={errors.package_qty} hint="Contoh: beli cabai 1 kg → isi 1 kg.">
-          <IngredientQtyInput key={`pack-${form.base_unit}`} id="ing-pack" base={form.base_unit} value={form.package_qty} onChange={(v) => set("package_qty", v)} aria-label="isi kemasan" />
+          <IngredientQtyInput key={`pack-${unitId}`} id="ing-pack" base={base} units={conversions} value={form.package_qty} onChange={(v) => set("package_qty", v)} aria-label="isi kemasan" />
         </Field>
         <Field label="Harga per Kemasan" htmlFor="ing-price" required error={errors.package_price} hint="Contoh: Rp 26.000 untuk 1 kg.">
           <MoneyInput id="ing-price" value={form.package_price} onValueChange={(v) => set("package_price", v)} />
         </Field>
         <div className="flex items-center justify-between rounded-lg bg-primary-soft px-4 py-3 text-sm sm:col-span-2">
           <span className="text-muted-foreground">Harga dasar untuk resep</span>
-          <span className="text-base font-bold text-primary tabular-nums">{formatUnitCost(perUnit, form.base_unit)}</span>
+          <span className="text-base font-bold text-primary tabular-nums">{base ? formatUnitCost(perUnit, base) : "-"}</span>
         </div>
         {!editing && (
           <Field label="Stok Awal" htmlFor="ing-stock" error={errors.stock} hint="Tercatat di riwayat stok bahan.">
-            <IngredientQtyInput key={`stock-${form.base_unit}`} id="ing-stock" base={form.base_unit} value={form.stock} onChange={(v) => set("stock", v)} aria-label="stok awal" />
+            <IngredientQtyInput key={`stock-${unitId}`} id="ing-stock" base={base} units={conversions} value={form.stock} onChange={(v) => set("stock", v)} aria-label="stok awal" />
           </Field>
         )}
         <Field label="Stok Minimum" htmlFor="ing-min" error={errors.min_stock} hint="Peringatan bila stok bahan ≤ nilai ini.">
-          <IngredientQtyInput key={`min-${form.base_unit}`} id="ing-min" base={form.base_unit} value={form.min_stock} onChange={(v) => set("min_stock", v)} aria-label="stok minimum" />
+          <IngredientQtyInput key={`min-${unitId}`} id="ing-min" base={base} units={conversions} value={form.min_stock} onChange={(v) => set("min_stock", v)} aria-label="stok minimum" />
         </Field>
         <Field label="Supplier" htmlFor="ing-supplier" error={errors.supplier_id}>
           <Select id="ing-supplier" value={form.supplier_id} onChange={(e) => set("supplier_id", e.target.value)}>
@@ -213,7 +246,7 @@ function StockModal({ ingredient, onClose }: { ingredient: Ingredient | null; on
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Ubah Stok ${ingredient.name}`}
-      description={`Stok saat ini ${formatQty(ingredient.stock, ingredient.base_unit)}`}
+      description={`Stok saat ini ${formatQty(ingredient.stock, ingredient.base_unit, ingredient.display_units)}`}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -244,11 +277,11 @@ function StockModal({ ingredient, onClose }: { ingredient: Ingredient | null; on
           ))}
         </div>
         <Field label={mode === "set" ? "Stok fisik sekarang" : "Jumlah"} htmlFor="stk-qty">
-          <IngredientQtyInput key={`${mode}-${ingredient.id}`} id="stk-qty" base={ingredient.base_unit} value={qty} onChange={setQty} aria-label="jumlah stok" />
+          <IngredientQtyInput key={`${mode}-${ingredient.id}`} id="stk-qty" base={ingredient.base_unit} units={ingredient.display_units} value={qty} onChange={setQty} aria-label="jumlah stok" />
         </Field>
         <div className="flex items-center justify-between rounded-lg bg-muted px-4 py-3 text-sm">
           <span className="text-muted-foreground">Stok setelah disimpan</span>
-          <span className={cn("font-bold tabular-nums", after < 0 && "text-destructive")}>{formatQty(after, ingredient.base_unit)}</span>
+          <span className={cn("font-bold tabular-nums", after < 0 && "text-destructive")}>{formatQty(after, ingredient.base_unit, ingredient.display_units)}</span>
         </div>
         {mode === "in" && (
           <div className="space-y-3 rounded-lg border p-3">
@@ -259,7 +292,7 @@ function StockModal({ ingredient, onClose }: { ingredient: Ingredient | null; on
             {updatePrice && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Isi per kemasan" htmlFor="stk-pack">
-                  <IngredientQtyInput id="stk-pack" base={ingredient.base_unit} value={packQty} onChange={setPackQty} aria-label="isi kemasan" />
+                  <IngredientQtyInput id="stk-pack" base={ingredient.base_unit} units={ingredient.display_units} value={packQty} onChange={setPackQty} aria-label="isi kemasan" />
                 </Field>
                 <Field label="Harga per kemasan" htmlFor="stk-price" hint={`= ${formatUnitCost(packQty > 0 ? price / packQty : 0, ingredient.base_unit)}`}>
                   <MoneyInput id="stk-price" value={price} onValueChange={setPrice} />
@@ -288,9 +321,9 @@ function MovementsModal({ ingredient, onClose }: { ingredient: Ingredient | null
       accessorKey: "qty",
       header: "Jumlah",
       meta: { className: "text-right tabular-nums whitespace-nowrap", headerClassName: "text-right" },
-      cell: ({ row: { original: m } }) => (m.type === "price" ? "-" : <span className={m.qty < 0 ? "text-destructive" : "text-success"}>{(m.qty > 0 ? "+" : "") + formatQty(m.qty, ingredient.base_unit)}</span>),
+      cell: ({ row: { original: m } }) => (m.type === "price" ? "-" : <span className={m.qty < 0 ? "text-destructive" : "text-success"}>{(m.qty > 0 ? "+" : "") + formatQty(m.qty, ingredient.base_unit, ingredient.display_units)}</span>),
     },
-    { accessorKey: "stock_after", header: "Stok", meta: { className: "text-right tabular-nums whitespace-nowrap", headerClassName: "text-right" }, cell: ({ row }) => formatQty(row.original.stock_after, ingredient.base_unit) },
+    { accessorKey: "stock_after", header: "Stok", meta: { className: "text-right tabular-nums whitespace-nowrap", headerClassName: "text-right" }, cell: ({ row }) => formatQty(row.original.stock_after, ingredient.base_unit, ingredient.display_units) },
     { accessorKey: "cost_per_unit", header: "Harga", meta: { className: "text-right tabular-nums whitespace-nowrap", headerClassName: "text-right" }, cell: ({ row }) => formatUnitCost(row.original.cost_per_unit, ingredient.base_unit) },
     { id: "note", header: "Keterangan", cell: ({ row }) => <span className="text-muted-foreground">{[row.original.note, row.original.user?.name].filter(Boolean).join(" · ")}</span> },
   ];
@@ -343,7 +376,7 @@ export default function KomposisiPage() {
         </div>
       ),
     },
-    { id: "package", header: "Harga Kemasan", meta: { sortKey: "package_price", className: "whitespace-nowrap tabular-nums text-muted-foreground" }, cell: ({ row: { original: i } }) => formatPackage(i.package_qty, i.package_price, i.base_unit) },
+    { id: "package", header: "Harga Kemasan", meta: { sortKey: "package_price", className: "whitespace-nowrap tabular-nums text-muted-foreground" }, cell: ({ row: { original: i } }) => formatPackage(i.package_qty, i.package_price, i.base_unit, i.display_units) },
     {
       accessorKey: "cost_per_unit",
       header: "Harga / Satuan",
@@ -354,7 +387,7 @@ export default function KomposisiPage() {
       accessorKey: "stock",
       header: "Stok",
       meta: { sortKey: "stock", className: "text-right whitespace-nowrap", headerClassName: "text-right" },
-      cell: ({ row: { original: i } }) => <Badge variant={i.stock <= 0 ? "destructive" : i.is_low_stock ? "warning" : "muted"}>{formatQty(i.stock, i.base_unit)}</Badge>,
+      cell: ({ row: { original: i } }) => <Badge variant={i.stock <= 0 ? "destructive" : i.is_low_stock ? "warning" : "muted"}>{formatQty(i.stock, i.base_unit, i.display_units)}</Badge>,
     },
     { accessorKey: "stock_value", header: "Nilai Stok", meta: { className: "text-right tabular-nums whitespace-nowrap", headerClassName: "text-right" }, cell: ({ row }) => formatRupiah(row.original.stock_value) },
     { accessorKey: "recipes_count", header: "Dipakai", meta: { className: "text-right", headerClassName: "text-right" }, cell: ({ row }) => <span className="text-muted-foreground">{row.original.recipes_count ?? 0} resep</span> },

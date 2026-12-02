@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Ingredient;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +23,8 @@ class IngredientRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:150'],
-            'base_unit' => ['required', Rule::in(array_keys(Ingredient::UNITS))],
+            // Satuan dasar dari master Satuan (bukan turunan), mis. Gram / Mililiter / Pcs
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->whereNull('deleted_at')->whereNull('base_unit_id')],
             'package_qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'package_price' => ['required', 'integer', 'min:0', 'max:999999999999'],
             'stock' => [$creating ? 'nullable' : 'prohibited', 'numeric', 'min:0', 'max:99999999'],
@@ -39,7 +39,7 @@ class IngredientRequest extends FormRequest
     {
         return [
             'name' => 'nama bahan',
-            'base_unit' => 'satuan',
+            'unit_id' => 'satuan dasar',
             'package_qty' => 'isi kemasan',
             'package_price' => 'harga kemasan',
             'stock' => 'stok',
@@ -49,6 +49,9 @@ class IngredientRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['stock.prohibited' => 'Stok bahan tidak dapat diubah dari form ini. Gunakan tombol Ubah Stok.'];
+        return [
+            'stock.prohibited' => 'Stok bahan tidak dapat diubah dari form ini. Gunakan tombol Ubah Stok.',
+            'unit_id.exists' => 'Pilih satuan dasar (mis. Gram, Mililiter, Pcs), bukan satuan turunan seperti Kilogram.',
+        ];
     }
 }

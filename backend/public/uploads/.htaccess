@@ -3,3 +3,10 @@
     Require all denied
 </FilesMatch>
 Options -Indexes -ExecCGI
+
+# Gambar boleh dibaca dari domain frontend (dipakai untuk mencetak logo toko ke printer thermal)
+<IfModule mod_headers.c>
+    <FilesMatch "\.(png|jpe?g|gif|webp)$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+</IfModule>

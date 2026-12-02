@@ -49,7 +49,23 @@ export interface Unit {
   id: ID;
   name: string;
   abbreviation: string;
+  /** null = satuan dasar; terisi = satuan turunan dari satuan dasar ini */
+  base_unit_id: ID | null;
+  /** isi 1 satuan ini dalam satuan dasarnya (satuan dasar = 1) */
+  factor: number;
+  is_base?: boolean;
+  base?: { id: ID; name: string; abbreviation: string } | null;
   products_count?: number;
+  ingredients_count?: number;
+  derived_count?: number;
+}
+
+/** Satuan dasar + daftar konversinya (GET units/options?base=1). */
+export interface BaseUnitOption {
+  id: ID;
+  name: string;
+  abbreviation: string;
+  conversions: { id: ID; name: string; abbreviation: string; factor: number }[];
 }
 
 export interface Product {
@@ -333,13 +349,18 @@ export interface Report {
 
 // ------------------------------------------------------------------ Data Komposisi & Resep
 
-export type BaseUnit = "gr" | "ml" | "pcs";
+/** Singkatan satuan dasar bahan dari master Satuan (mis. "gr", "ml", "Pcs"). */
+export type BaseUnit = string;
 
 export interface Ingredient {
   id: ID;
   name: string;
+  unit_id: ID | null;
   base_unit: BaseUnit;
   unit_label: string;
+  unit?: { id: ID; name: string; abbreviation: string } | null;
+  /** satuan dasar + turunannya untuk input & tampilan (mis. gr, Ons, Kg) */
+  display_units?: { id: ID; name: string; abbreviation: string; factor: number }[];
   /** isi per kemasan dalam satuan dasar (mis. 1000 gr) */
   package_qty: number;
   /** harga per kemasan */
@@ -456,4 +477,10 @@ export interface Production {
   note: string | null;
   user?: { id: ID; name: string } | null;
   produced_at: string;
+}
+
+/** GET /sales/{id}/receipt */
+export interface ReceiptData {
+  sale: Sale;
+  store: { name: string; address: string; phone: string; logo_url: string | null; header: string; footer: string; paper: "58" | "80"; tax_name: string };
 }

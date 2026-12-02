@@ -1,50 +1,52 @@
-import type { BaseUnit } from "@/types";
+/**
+ * Helper satuan untuk Data Komposisi & Resep.
+ * Satuan TIDAK lagi statis: diambil dari master Satuan (menu Master Data → Satuan).
+ * - satuan dasar bahan  : ingredient.base_unit (mis. "gr")
+ * - pilihan input/konversi: ingredient.display_units (mis. gr ×1, Ons ×100, Kg ×1000)
+ * Semua jumlah yang disimpan ke server selalu dalam SATUAN DASAR.
+ */
 
-/** Satuan tampilan per satuan dasar. factor = berapa satuan dasar dalam 1 satuan tampilan. */
-export const DISPLAY_UNITS: Record<BaseUnit, { value: string; label: string; factor: number }[]> = {
-  gr: [
-    { value: "gr", label: "gram", factor: 1 },
-    { value: "kg", label: "kg", factor: 1000 },
-  ],
-  ml: [
-    { value: "ml", label: "ml", factor: 1 },
-    { value: "l", label: "liter", factor: 1000 },
-  ],
-  pcs: [{ value: "pcs", label: "pcs", factor: 1 }],
-};
-
-export const BASE_UNITS: { value: BaseUnit; label: string; hint: string }[] = [
-  { value: "gr", label: "Gram (gr)", hint: "untuk bahan padat: cabai, garam, gula, tepung" },
-  { value: "ml", label: "Mililiter (ml)", hint: "untuk bahan cair: minyak, kecap, air" },
-  { value: "pcs", label: "Pcs / butir", hint: "untuk bahan satuan: telur, kemasan, botol" },
-];
+export interface UnitConversion {
+  id: number;
+  name: string;
+  abbreviation: string;
+  /** isi 1 satuan ini dalam satuan dasar (satuan dasar = 1) */
+  factor: number;
+}
 
 const qtyFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 });
 const costFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
-export function factorOf(base: BaseUnit, display: string): number {
-  return DISPLAY_UNITS[base].find((u) => u.value === display)?.factor ?? 1;
+/** Daftar konversi; bila kosong, hanya satuan dasar itu sendiri. */
+export function unitList(base: string, units?: UnitConversion[] | null): UnitConversion[] {
+  return units && units.length ? [...units].sort((a, b) => a.factor - b.factor) : [{ id: 0, name: base, abbreviation: base, factor: 1 }];
 }
 
-/** Satuan tampilan paling nyaman (≥1000 gr → kg). */
-export function bestDisplayUnit(base: BaseUnit, qty: number): string {
-  const big = DISPLAY_UNITS[base][1];
-  return big && Math.abs(qty) >= big.factor ? big.value : base;
+/** Satuan tampilan paling nyaman: satuan terbesar yang nilainya ≥ 1 (1500 gr → kg). */
+export function bestUnit(base: string, qty: number, units?: UnitConversion[] | null): UnitConversion {
+  const list = unitList(base, units);
+  const abs = Math.abs(qty);
+  return [...list].reverse().find((u) => u.factor === 1 || abs >= u.factor) ?? list[0];
 }
 
-/** 1500 gr → "1,5 kg"; 250 gr → "250 gr". */
-export function formatQty(qty: number | null | undefined, base: BaseUnit, forceBase = false): string {
+/** 1500 gr → "1,5 Kg" (bila Kg ada di master satuan); tanpa daftar konversi → "1.500 gr". */
+export function formatQty(qty: number | null | undefined, base: string, units?: UnitConversion[] | null): string {
   const n = Number(qty ?? 0);
-  const unit = forceBase ? base : bestDisplayUnit(base, n);
-  return `${qtyFmt.format(n / factorOf(base, unit))} ${unit}`;
+  const u = bestUnit(base, n, units);
+  return `${qtyFmt.format(n / u.factor)} ${u.abbreviation}`;
 }
 
-/** Harga per satuan dasar: "Rp 26/gr", "Rp 0,45/ml". */
-export function formatUnitCost(cost: number | null | undefined, base: BaseUnit): string {
+/** Harga per satuan dasar: "Rp 26/gr". */
+export function formatUnitCost(cost: number | null | undefined, base: string): string {
   return `Rp ${costFmt.format(Number(cost ?? 0))}/${base}`;
 }
 
-/** Kemasan: "1 kg = Rp 26.000". */
-export function formatPackage(qty: number, price: number, base: BaseUnit): string {
-  return `${formatQty(qty, base)} = Rp ${new Intl.NumberFormat("id-ID").format(price)}`;
+/** Kemasan: "1 Kg = Rp 26.000". */
+export function formatPackage(qty: number, price: number, base: string, units?: UnitConversion[] | null): string {
+  return `${formatQty(qty, base, units)} = Rp ${new Intl.NumberFormat("id-ID").format(price)}`;
+}
+
+/** Teks konversi: "1 Kg = 1.000 gr". */
+export function conversionText(u: { abbreviation: string; factor: number }, base: string): string {
+  return `1 ${u.abbreviation} = ${qtyFmt.format(u.factor)} ${base}`;
 }

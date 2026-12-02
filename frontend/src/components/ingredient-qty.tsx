@@ -2,16 +2,16 @@
 
 import * as React from "react";
 import { NumberStepper, Select } from "@/components/ui/form";
-import { bestDisplayUnit, DISPLAY_UNITS, factorOf } from "@/lib/ingredient";
+import { bestUnit, type UnitConversion, unitList } from "@/lib/ingredient";
 import { cn } from "@/lib/utils";
-import type { BaseUnit } from "@/types";
 
 /**
- * Input jumlah bahan + pilihan satuan (kg/gr, liter/ml, pcs).
- * Nilai yang dikirim ke onChange SELALU dalam satuan dasar (gr/ml/pcs).
+ * Input jumlah bahan + pilihan satuan dari master Satuan (mis. gr / Ons / Kg).
+ * Nilai yang dikirim ke onChange SELALU dalam satuan dasar.
  */
 export function IngredientQtyInput({
   base,
+  units,
   value,
   onChange,
   min = 0,
@@ -21,7 +21,10 @@ export function IngredientQtyInput({
   "aria-label": ariaLabel,
   defaultUnit,
 }: {
-  base: BaseUnit;
+  /** singkatan satuan dasar, mis. "gr" */
+  base: string;
+  /** satuan dasar + turunannya (dari ingredient.display_units / units/options?base=1) */
+  units?: UnitConversion[] | null;
   value: number;
   onChange: (baseValue: number) => void;
   min?: number;
@@ -29,14 +32,15 @@ export function IngredientQtyInput({
   id?: string;
   className?: string;
   "aria-label"?: string;
+  /** singkatan satuan awal yang dipilih (default: satuan paling nyaman untuk nilainya) */
   defaultUnit?: string;
 }) {
-  const units = DISPLAY_UNITS[base];
-  const [unit, setUnit] = React.useState(() => defaultUnit ?? bestDisplayUnit(base, value));
-  const safeUnit = units.some((u) => u.value === unit) ? unit : base;
-  const factor = factorOf(base, safeUnit);
-  // kg/liter: langkah 0,1 (100 gr); gr/ml: langkah 1; pcs: 1
-  const step = factor > 1 ? 0.1 : 1;
+  const list = unitList(base, units);
+  const [unitAbbr, setUnitAbbr] = React.useState(() => defaultUnit ?? bestUnit(base, value, units).abbreviation);
+  const unit = list.find((u) => u.abbreviation === unitAbbr) ?? list[0];
+  const factor = unit.factor;
+  // Satuan besar (kg/liter): langkah 0,1; satuan dasar: langkah 1
+  const step = factor >= 10 ? 0.1 : 1;
 
   return (
     <div className={cn("flex gap-2", className)}>
@@ -51,11 +55,11 @@ export function IngredientQtyInput({
         aria-label={ariaLabel}
         className="flex-1"
       />
-      {units.length > 1 ? (
-        <Select value={safeUnit} onChange={(e) => setUnit(e.target.value)} className={cn("w-24 shrink-0", size === "sm" && "h-8 text-xs")} aria-label="Satuan">
-          {units.map((u) => (
-            <option key={u.value} value={u.value}>
-              {u.label}
+      {list.length > 1 ? (
+        <Select value={unit.abbreviation} onChange={(e) => setUnitAbbr(e.target.value)} className={cn("w-24 shrink-0", size === "sm" && "h-8 text-xs")} aria-label="Satuan" title={unit.name}>
+          {list.map((u) => (
+            <option key={u.abbreviation} value={u.abbreviation}>
+              {u.abbreviation}
             </option>
           ))}
         </Select>

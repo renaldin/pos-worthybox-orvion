@@ -5,6 +5,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Input, MoneyInput } from "@/components/ui/form";
+import { usePrintReceipt } from "@/hooks/use-print-receipt";
 import { formatRupiah } from "@/lib/format";
 import { cn, waNumber } from "@/lib/utils";
 import type { PaymentMethod, Sale } from "@/types";
@@ -173,6 +174,7 @@ export function PaymentModal({
 
 export function SuccessModal({ sale, onClose }: { sale: Sale | null; onClose: () => void }) {
   const newBtn = React.useRef<HTMLButtonElement>(null);
+  const { print, printing, auto } = usePrintReceipt();
   React.useEffect(() => {
     if (sale) setTimeout(() => newBtn.current?.focus(), 80);
   }, [sale]);
@@ -181,7 +183,6 @@ export function SuccessModal({ sale, onClose }: { sale: Sale | null; onClose: ()
   const waText = encodeURIComponent(
     `Terima kasih telah berbelanja!\nNo: ${sale.invoice_number}\nTotal: ${formatRupiah(sale.grand_total)}\nBayar: ${formatRupiah(sale.paid_amount)}\nKembali: ${formatRupiah(sale.change_amount)}`,
   );
-  const printReceipt = () => window.open(`/struk/?id=${sale.id}&print=1`, "_blank", "width=420,height=640");
 
   return (
     <Modal open onOpenChange={(o) => !o && onClose()} title="Transaksi berhasil" size="sm">
@@ -197,8 +198,8 @@ export function SuccessModal({ sale, onClose }: { sale: Sale | null; onClose: ()
         </p>
       </div>
       <div className="mt-6 grid gap-2">
-        <Button variant="outline" onClick={printReceipt}>
-          <Printer /> Cetak Struk
+        <Button variant="outline" onClick={() => print(sale.id)} loading={printing}>
+          <Printer /> {auto ? "Cetak Ulang Struk" : "Cetak Struk"}
         </Button>
         <Button variant="outline" asChild>
           <a href={`https://wa.me/${phone ? waNumber(phone) : ""}?text=${waText}`} target="_blank" rel="noreferrer">

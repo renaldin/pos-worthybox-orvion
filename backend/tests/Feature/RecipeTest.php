@@ -4,14 +4,21 @@ namespace Tests\Feature;
 
 use App\Models\Ingredient;
 use App\Models\RecipeLog;
+use App\Models\Unit;
 use Tests\TestCase;
 
 class RecipeTest extends TestCase
 {
+    /** Id satuan dasar berdasarkan singkatan (gr / ml / pcs). */
+    private function unitId(string $abbr): int
+    {
+        return Unit::whereRaw('LOWER(abbreviation) = ?', [strtolower($abbr)])->whereNull('base_unit_id')->valueOrFail('id');
+    }
+
     private function ingredient(string $name, string $unit, float $packageQty, int $packagePrice, float $stock = 0): Ingredient
     {
         $id = $this->postJson('/api/v1/ingredients', [
-            'name' => $name, 'base_unit' => $unit, 'package_qty' => $packageQty, 'package_price' => $packagePrice, 'stock' => $stock,
+            'name' => $name, 'unit_id' => $this->unitId($unit), 'package_qty' => $packageQty, 'package_price' => $packagePrice, 'stock' => $stock,
         ])->assertCreated()->json('data.id');
 
         return Ingredient::findOrFail($id);
@@ -21,12 +28,12 @@ class RecipeTest extends TestCase
     {
         $this->actingAsRole('Owner');
 
-        $this->postJson('/api/v1/ingredients', ['name' => 'Cabai', 'base_unit' => 'gr', 'package_qty' => 1000, 'package_price' => 26000, 'stock' => 2000])
+        $this->postJson('/api/v1/ingredients', ['name' => 'Cabai', 'unit_id' => $this->unitId('gr'), 'package_qty' => 1000, 'package_price' => 26000, 'stock' => 2000])
             ->assertCreated()
             ->assertJsonPath('data.cost_per_unit', 26)
             ->assertJsonPath('data.stock', 2000);
 
-        $this->postJson('/api/v1/ingredients', ['name' => 'Penyedap', 'base_unit' => 'gr', 'package_qty' => 100, 'package_price' => 4400])
+        $this->postJson('/api/v1/ingredients', ['name' => 'Penyedap', 'unit_id' => $this->unitId('gr'), 'package_qty' => 100, 'package_price' => 4400])
             ->assertCreated()->assertJsonPath('data.cost_per_unit', 44);
 
         $this->assertDatabaseHas('ingredient_movements', ['type' => 'initial', 'qty' => 2000]);

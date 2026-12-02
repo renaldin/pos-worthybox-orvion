@@ -16,8 +16,10 @@ import { useDebounce, useHotkeys, useMounted, useSettings } from "@/hooks";
 import { api, errorMessage } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { printReceipt } from "@/hooks/use-print-receipt";
 import { useAuth } from "@/stores/auth";
 import { computeTotals, useCart } from "@/stores/cart";
+import { usePrinter } from "@/stores/printer";
 import type { CartItem, Category, PaginationMeta, Product, Sale } from "@/types";
 
 const anyModalOpen = () => !!document.querySelector('[role="dialog"]');
@@ -285,6 +287,8 @@ export default function KasirPage() {
       setModal(null);
       setCartOpen(false);
       setSuccess(res.data);
+      // Pengaturan → Printer Struk: mode Otomatis langsung mencetak setelah bayar
+      if (usePrinter.getState().mode === "auto") void printReceipt(res.data.id);
       cart.clear();
       qc.invalidateQueries({ queryKey: ["pos-products"] });
       qc.invalidateQueries({ queryKey: ["shift-current"] });

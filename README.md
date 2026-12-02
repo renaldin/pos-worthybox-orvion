@@ -1,6 +1,6 @@
 # POS Kasir — Laravel API + Next.js (Static Export)
 
-Aplikasi **Point of Sales** untuk toko/UMKM: kasir (barcode, diskon, pajak, split payment, hold, struk 58/80mm), shift kasir, master data, manajemen stok (pembelian, penyesuaian, stock opname, kartu stok), **Data Komposisi bahan & kalkulator resep/HPP** (dengan log versi resep dan produksi), void & retur, dashboard, laporan (Excel/PDF), role & permission dinamis, log aktivitas, dan backup.
+Aplikasi **Point of Sales** untuk toko/UMKM: kasir (barcode, diskon, pajak, split payment, hold, struk 58/80mm), shift kasir, master data, manajemen stok (pembelian, penyesuaian, stock opname, kartu stok), **master Satuan dinamis dengan konversi (Kg = 1000 gr)**, **Data Komposisi bahan & kalkulator resep/HPP** (dengan log versi resep dan produksi), void & retur, dashboard, laporan (Excel/PDF), role & permission dinamis, log aktivitas, dan backup.
 
 Dirancang untuk **shared hosting cPanel tanpa Node.js**:
 
@@ -19,6 +19,7 @@ Dirancang untuk **shared hosting cPanel tanpa Node.js**:
    - [4.9 Ringkasan deploy TANPA Terminal/SSH](#49-ringkasan-deploy-tanpa-terminalssh-alur-yang-dipakai-di-hosting-ini)
    - [4.10 Deploy fitur baru / update aplikasi](#410-deploy-fitur-baru--update-aplikasi-manual-step-by-step)
    - [4.11 Cara pakai Komposisi & Resep](#411-cara-pakai-fitur-komposisi--resep-revisi-20-11-2026)
+   - [4.12 Printer struk Bluetooth (print langsung, manual/otomatis)](#412-printer-struk-bluetooth-print-langsung-manualotomatis)
 5. [Checklist keamanan produksi](#5-checklist-keamanan-produksi)
 6. [Troubleshooting](#6-troubleshooting)
 7. [Akun & role bawaan](#7-akun--role-bawaan)
@@ -820,7 +821,7 @@ Hasil: `d:\Kerja\orvion\project\umk\point-of-sales\frontend-upload.zip`.
 
 1. Buka `https://app.pos-orvion.orvionspace.com` → tekan **Ctrl+Shift+R** (muat ulang tanpa cache).
 2. Login Owner → coba fitur baru. Revisi 20-11-2026: menu **Produksi → Data Komposisi** dan **Resep & HPP** muncul.
-3. Bila revisi menambah permission: *Pengaturan → Role & Akses* → centang permission baru untuk role lain (Owner otomatis punya semua). Revisi 20-11-2026: `Lihat Harga Beli, HPP & Laba`, `Data Komposisi (Bahan)`, `Resep & Kalkulator HPP` untuk Admin/Manajer bila perlu — **jangan** untuk Kasir.
+3. Bila revisi menambah permission: *Pengaturan → Role & Akses* → centang permission baru untuk role lain (Owner otomatis punya semua). Revisi 20-11-2026: `Lihat Harga Beli, HPP & Laba`, `Data Komposisi (Bahan)`, `Resep & Kalkulator HPP` untuk Admin/Manajer bila perlu — **jangan** untuk Kasir. Revisi 23-11-2026 (Satuan dinamis): migrasi otomatis mencabut akses CRUD Satuan dari role Manajer & Kasir; Owner & Admin tetap.
 4. Login dengan akun kasir → pastikan menu & data manajemen tidak terlihat.
 
 #### Tahap 10 — Tandai versi yang sudah online
@@ -887,11 +888,56 @@ Wajib, agar deploy berikutnya otomatis memakai versi ini sebagai BASE (Tahap 3).
 
 ### 4.11 Cara pakai fitur Komposisi & Resep (revisi 20-11-2026)
 
-1. *Produksi → Data Komposisi* → tambah bahan sesuai kemasan yang dibeli, mis. **Cabai 1 kg Rp 26.000** → otomatis **Rp 26/gr**; **Penyedap 100 gr Rp 4.400** → **Rp 44/gr**. Isi stok awal bila ada. Tombol **Stok** untuk tambah/kurangi/atur stok bahan (bisa sekaligus perbarui harga kemasan); ikon riwayat untuk melihat semua perubahan stok & harga.
+0. *Master Data → Satuan* (Owner/Admin) → atur satuan sendiri. **Satuan dasar** berdiri sendiri (Gram, Mililiter, Pcs, Botol, …); **satuan turunan** adalah kelipatan satuan dasar dengan nilai konversi, mis. **Kilogram = 1000 Gram**, **Ons = 100 Gram**, **Liter = 1000 Mililiter**, **Lusin = 12 Pcs**. Satuan yang masih dipakai produk/bahan atau punya turunan tidak bisa dihapus; satuan dasar yang dipakai bahan tidak bisa diubah menjadi turunan.
+1. *Produksi → Data Komposisi* → pilih **satuan dasar** bahan dari master Satuan; jumlah (isi kemasan, stok, resep) bisa diisi memakai satuan dasar atau turunannya (gr / Ons / Kg). Tambah bahan sesuai kemasan yang dibeli, mis. **Cabai 1 kg Rp 26.000** → otomatis **Rp 26/gr**; **Penyedap 100 gr Rp 4.400** → **Rp 44/gr**. Isi stok awal bila ada. Tombol **Stok** untuk tambah/kurangi/atur stok bahan (bisa sekaligus perbarui harga kemasan); ikon riwayat untuk melihat semua perubahan stok & harga.
 2. *Produksi → Resep & HPP* → klik produk (mis. *Sambal Terasi*) → tambah bahan + jumlah (Cabai 100 gr, Garam 12 gr, Penyedap 10 gr, …) dan "hasil 1 resep" (mis. 2 botol). HPP per unit, margin, saran harga jual, dan jumlah yang bisa dibuat dari stok bahan dihitung langsung.
 3. **Simpan** → tersimpan sebagai versi (v1, v2, …). Semua versi ada di **Log Resep** dan bisa **dipulihkan**; menghapus resep tidak menghapus log-nya.
 4. **Saran harga jual**: isi target margin → klik **Terapkan sebagai harga jual** untuk langsung mengubah harga jual produk (tercatat di log aktivitas). Harga jual **tetap bisa diubah manual** di *Master Data → Produk*; yang terakhir disimpan yang berlaku.
 5. Opsional: **Terapkan HPP ke harga beli** (mengisi harga beli produk dari HPP resep) dan **Catat Produksi** (stok bahan berkurang, stok produk bertambah, tercatat di Riwayat Produksi & kartu stok).
+
+### 4.12 Printer struk Bluetooth (print langsung, manual/otomatis)
+
+Menu **Pengaturan → Printer Struk** (bisa dibuka semua user yang bisa transaksi, termasuk Kasir). Pengaturan disimpan **per perangkat/browser**, jadi tiap komputer/HP kasir diatur sekali sendiri-sendiri.
+
+**Mode cetak**
+
+| Mode | Perilaku |
+|---|---|
+| **Print Manual** (default) | Struk dicetak saat tombol **Cetak Struk** ditekan (layar transaksi berhasil, Riwayat Transaksi, Detail Transaksi). |
+| **Print Otomatis** | Struk langsung dicetak begitu pembayaran berhasil, tanpa klik. Tombol berubah menjadi **Cetak Ulang Struk**. |
+
+**Metode koneksi** (contoh printer: **Nuprint MP58-Lite**, kertas 58 mm, ESC/POS)
+
+| Perangkat | Metode | Hasil |
+|---|---|---|
+| Komputer/laptop, **Chrome atau Edge** | **Langsung – Bluetooth/USB (komputer)** (Web Serial) | Pilih printer sekali, izin diingat → 1 klik / otomatis. |
+| HP Android, **Chrome** | **Lewat aplikasi RawBT** | 1 klik; RawBT muncul sekilas lalu struk keluar. |
+| Chrome, printer yang mendukung **BLE** | **Langsung – Bluetooth BLE** | 1 klik; setelah halaman dimuat ulang kadang perlu klik **Hubungkan** lagi. |
+| Semua perangkat (iPhone, Firefox, dll.) | **Dialog print browser** | Cara lama: jendela struk + dialog print. |
+
+Metode yang tidak didukung perangkat ditandai *"Tidak didukung di sini"*. Fitur cetak langsung butuh **HTTPS** (sudah, di `https://app.pos-orvion.orvionspace.com`).
+
+**Menyiapkan di komputer (Windows + Chrome/Edge)**
+
+1. Nyalakan printer → Windows **Settings → Bluetooth & devices → Add device → Bluetooth** → pilih **MP58** (PIN biasanya `0000` atau `1234`).
+2. Buka aplikasi POS → **Pengaturan → Printer Struk** → Metode **Langsung – Bluetooth/USB (komputer)**.
+3. Klik **Pilih Printer** → pilih printer Bluetooth-nya (atau port *"Standard Serial over Bluetooth link (COMx)"*) → **Connect**.
+   Bila daftar kosong: **Control Panel → Devices and Printers → klik kanan printer → Properties → tab Services** → centang **Serial Port (SPP)** → ulangi.
+4. Klik **Tes Print** → struk tes keluar.
+5. Pilih **Print Manual** atau **Print Otomatis**. Selesai.
+
+**Menyiapkan di HP Android (Chrome)**
+
+1. Pairing printer di **Pengaturan HP → Bluetooth** (PIN `0000`/`1234`).
+2. Install **RawBT** dari Play Store (gratis) → buka → **Settings → Connection method: Bluetooth** → pilih printer **MP58**; driver **ESC/POS**, kertas **58 mm**. Aktifkan opsi cetak tanpa pratinjau/konfirmasi.
+3. Buka aplikasi POS di Chrome → **Pengaturan → Printer Struk** → Metode **Lewat aplikasi RawBT** → **Tes Print**. Bila Chrome bertanya "Buka dengan RawBT?", pilih **Selalu**.
+4. Pilih **Print Manual** atau **Print Otomatis**.
+
+**Opsi lain**: ukuran kertas (ikut Profil Toko / 58 / 80 mm), jumlah salinan, baris kosong di akhir struk, cetak logo (logo harus aktif di *Profil Toko*), potong kertas (hanya printer dengan auto-cutter; MP58 tidak punya).
+
+**Bila gagal mencetak** (printer mati / di luar jangkauan): muncul pesan dengan tombol **Coba lagi** (atau **Hubungkan**) dan **Lewat dialog**, jadi transaksi tidak terhambat. Struk lama bisa dicetak ulang dari **Riwayat Transaksi**.
+
+**Deploy fitur ini**: ikuti 4.10. Yang berubah: frontend (Tahap 5 & 8) dan satu file backend `public/uploads/.htaccess` (header CORS agar logo bisa dicetak ke printer; ikut paket Tahap 4). Fitur printer sendiri tidak butuh migrasi database, tetapi **jangan lewati Tahap 7 (cron B1)** bila paket yang sama juga membawa perubahan lain yang punya migrasi (mis. revisi Satuan 23-11-2026). Bila logo tidak ikut tercetak, struk tetap dicetak tanpa logo.
 
 ---
 
@@ -953,8 +999,8 @@ Dibuat oleh seeder. **Wajib ganti password setelah deploy.**
 | Role | Hak akses |
 |---|---|
 | **Owner** | Semua akses, termasuk pengaturan toko, manajemen role, backup. Tidak dapat dibatasi (`Gate::before`). |
-| **Admin** | Master data, user, laporan, log aktivitas (lihat & export), pembelian, Data Komposisi & Resep, lihat harga beli/HPP/laba. |
-| **Manajer** | Produk, stok (pembelian, penyesuaian, opname), Data Komposisi & Resep, laporan, void & retur, kasir, lihat harga beli/HPP/laba. |
+| **Admin** | Master data (termasuk **Satuan**), user, laporan, log aktivitas (lihat & export), pembelian, Data Komposisi & Resep, lihat harga beli/HPP/laba. |
+| **Manajer** | Produk (memilih satuan, tanpa kelola master Satuan), stok (pembelian, penyesuaian, opname), Data Komposisi & Resep, laporan, void & retur, kasir, lihat harga beli/HPP/laba. |
 | **Kasir** | Halaman kasir, buka/tutup shift, riwayat transaksi miliknya. **Tidak** dapat melihat harga beli, HPP, laba, supplier, maupun resep. |
 
 **Data manajemen (harga beli / HPP / laba)** dilindungi permission `products.view-cost` ("Lihat Harga Beli, HPP & Laba"). Tanpa izin ini: API mengirim `purchase_price: null`, kolom HPP/laba hilang dari laporan & export, laporan Laba Rugi ditolak (403), laba di dashboard disembunyikan, dan harga beli tidak dapat diubah/ter-reset lewat form maupun import produk.
@@ -1010,7 +1056,7 @@ point-of-sales/
 | Publik | `GET health`, `GET settings/public`, `POST auth/login` (throttle), `POST system/install` |
 | Auth | `POST auth/logout`, `GET auth/me`, `POST auth/profile`, `PUT auth/password` |
 | Dashboard | `GET dashboard/{summary,sales-chart,top-products,payment-methods,recent-sales,low-stock}` |
-| Master | `GET/POST categories`, `GET/PUT/DELETE categories/{id}`, `GET categories/options` — sama untuk `units`, `customers`, `suppliers` |
+| Master | `GET/POST categories`, `GET/PUT/DELETE categories/{id}`, `GET categories/options` — sama untuk `units`, `customers`, `suppliers`. Satuan: `GET units?type=base\|derived`, `GET units/options?base=1` (satuan dasar + konversinya) |
 | Produk | CRUD `products`, `POST/DELETE products/{id}/image`, `GET products/options`, `POST products/import`, `GET products/import-template`, `GET products/export` |
 | Kasir | `GET pos/products`, `GET pos/products/lookup?code=`, `GET pos/categories`, `GET/POST pos/customers`, `GET/POST/DELETE pos/held-sales`, `POST pos/checkout` |
 | Shift | `GET shifts/current`, `POST shifts/open`, `POST shifts/{id}/close`, `GET shifts`, `GET shifts/{id}` |

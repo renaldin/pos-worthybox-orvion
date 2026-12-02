@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Package,
+  Printer,
   PackagePlus,
   Ruler,
   Settings,
@@ -89,6 +90,7 @@ export const NAV: NavGroup[] = [
     label: "Pengaturan",
     items: [
       { label: "Profil Toko", href: "/pengaturan/toko/", icon: Store, permission: "settings.manage" },
+      { label: "Printer Struk", href: "/pengaturan/printer/", icon: Printer, permission: ["pos.access", "sales.view-own", "sales.view-all"] },
       { label: "Pengguna", href: "/pengaturan/user/", icon: Users, permission: "users.view" },
       { label: "Role & Akses", href: "/pengaturan/role/", icon: ShieldCheck, permission: "roles.manage" },
       { label: "Log Aktivitas", href: "/pengaturan/log/", icon: FileClock, permission: "activity-logs.view" },
@@ -126,6 +128,7 @@ export const PAGE_TITLES: Record<string, string> = {
   role: "Role & Akses",
   log: "Log Aktivitas",
   backup: "Backup",
+  printer: "Printer Struk",
   profil: "Profil Saya",
   komposisi: "Data Komposisi",
   resep: "Resep & HPP",

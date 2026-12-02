@@ -48,7 +48,7 @@ class RecipeController extends Controller
 
     public function show(Product $product): JsonResponse
     {
-        $product->load(['unit:id,abbreviation', 'recipe.items.ingredient', 'recipe.editor:id,name']);
+        $product->load(['unit:id,abbreviation', 'recipe.items.ingredient.unit.derived', 'recipe.editor:id,name']);
         $recipe = $product->recipe;
 
         return ApiResponse::success($this->summary($product) + [
